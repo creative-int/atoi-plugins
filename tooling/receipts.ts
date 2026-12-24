@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -50,6 +51,11 @@ export function settle(claims: Claim[]): Status {
 
 export function count(claims: Claim[]) {
   return { held: claims.filter((claim) => claim.held).length, total: claims.length };
+}
+
+/** Names the version of the tool that makes a receipt, by the content of its file. */
+export function toolVersion(root: string, path: string) {
+  return { path, sha256: createHash("sha256").update(readFileSync(join(root, path))).digest("hex") };
 }
 
 function fileName(kind: Kind, receipt: Receipts[Kind]) {
@@ -116,7 +122,7 @@ function installIndex(root: string) {
     "",
     "Receipts from 2026-12-24 on also show three things: the client holds the same files as the recorded commit, it ran in a home folder of its own, and it started `atoi mcp serve`. Unless the row says that the run was signed in, a stand-in for `atoi` answered the client. Older receipts compared the version, not the files.",
     "",
-    "Before a receipt is written, `tooling/scrub.ts` takes out credentials, and the run takes out email addresses, session ids and the paths of the machine. The words `<redacted>`, `<email>`, `<id>` and `<run>` stand where they were.",
+    "Before a receipt is written, `tooling/scrub.ts` takes out credentials, and the run takes out email addresses, session ids and the paths of the machine. Words such as `<redacted>`, `<email>`, `<id>`, `<home>` and `<run>` stand where they were.",
     "",
     row(["Run (UTC)", "Version", "Commit", "Source", "Claude Code", "Codex", "Cursor", "Signed in", "Receipt"]),
     row(Array(9).fill("---")),

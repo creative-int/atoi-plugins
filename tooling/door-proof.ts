@@ -1,11 +1,11 @@
-import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { atoiConfig } from "../atoi.config.ts";
-import { count, record, settle, type Claim, type DoorReceipt } from "./receipts.ts";
+import { count, record, settle, toolVersion, type Claim, type DoorReceipt } from "./receipts.ts";
 import { scrubCredentials, serializeProof } from "./scrub.ts";
 
 type Check = Required<Claim>;
@@ -296,7 +296,7 @@ export async function proveDoor({ resource, scope, clientId, redirectUri, fetch 
 
   return {
     timestamp: new Date().toISOString(),
-    tool: { path: relative(repoRoot, thisFile), sha256: createHash("sha256").update(readFileSync(thisFile)).digest("hex") },
+    tool: toolVersion(repoRoot, "tooling/door-proof.ts"),
     resource,
     scope,
     status: settle(checks),

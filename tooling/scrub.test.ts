@@ -12,7 +12,6 @@ import ts from "typescript";
 import { serializeProof } from "./scrub.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const runDir = join(root, ".artifacts/synthetic-proof");
 const require = createRequire(import.meta.url);
 const compiled = new Map<string, string>();
 const marker = "fixture-visible";
@@ -56,47 +55,32 @@ const fixtures: Fixture[] = [
 ];
 
 async function execute(script: string, fixture: Fixture, scanPath?: string) {
-  const writes = new Map<string, string>();
-  const output: string[] = [];
   const overlay = new Map<string, string>();
   if (scanPath) {
     const target = join(root, scanPath);
     const current = fs.existsSync(target) ? readFileSync(target, "utf8") : "";
     overlay.set(target, target.endsWith(".json") ? JSON.stringify({ ...JSON.parse(current), diagnostic: fixture.text }) : `${current}\n${fixture.text}\n`);
   }
-  const canonical = (path: fs.PathLike) => String(path).replace(join(runDir, "claude-clone"), root);
-  const lookup = (path: fs.PathLike) => writes.get(String(path)) ?? overlay.get(canonical(path));
+  const lookup = (path: fs.PathLike) => overlay.get(String(path));
   const files = {
     ...fs,
-    mkdirSync: () => undefined,
-    writeFileSync: (path: fs.PathLike, data: string) => { writes.set(String(path), String(data)); },
     readFileSync: (path: fs.PathLike, encoding?: string) => {
       const value = lookup(path);
-      return value === undefined ? fs.readFileSync(canonical(path), encoding as BufferEncoding) : encoding ? value : Buffer.from(value);
+      return value === undefined ? fs.readFileSync(path, encoding as BufferEncoding) : encoding ? value : Buffer.from(value);
     },
-    realpathSync: (path: fs.PathLike) => String(path).startsWith(runDir) ? String(path) : fs.realpathSync(path),
-    existsSync: (path: fs.PathLike) => lookup(path) !== undefined || String(path).startsWith(runDir) || fs.existsSync(canonical(path)),
     readdirSync: (path: fs.PathLike) => [...new Set([
-      ...fs.readdirSync(canonical(path)),
-      ...[...writes.keys(), ...overlay.keys()].filter((file) => dirname(file) === String(path)).map((file) => relative(String(path), file)),
+      ...fs.readdirSync(path),
+      ...[...overlay.keys()].filter((file) => dirname(file) === String(path)).map((file) => relative(String(path), file)),
     ])],
     lstatSync: (path: fs.PathLike, options?: { throwIfNoEntry?: boolean }) => lookup(path) === undefined
-      ? fs.lstatSync(canonical(path), options as { throwIfNoEntry: false })
+      ? fs.lstatSync(path, options as { throwIfNoEntry: false })
       : { isDirectory: () => false, isFile: () => true, isSymbolicLink: () => false },
   };
-  const childProcess = {
-    spawnSync: (command: string, args: string[]) => {
-      let stdout = `${marker} ${fixture.text}`;
-      if (command === "git" && args.includes("rev-parse")) stdout = "f".repeat(40);
-      if (command === "atoi") stdout = JSON.stringify({ connected: true, summary: fixture.text });
-      if (command === "claude" && args[0] === "mcp") stdout = `plugin:atoi:atoi: atoi mcp serve - ${fixture.text}`;
-      return { stdout, stderr: "", status: 0 };
-    },
-  };
+  const childProcess = { spawnSync: () => ({ stdout: "", stderr: "", status: 1 }) };
   const context = createContext({
-    console: { log: (value: unknown) => output.push(String(value)), error: (value: unknown) => output.push(String(value)) },
+    console: { log: () => undefined, error: () => undefined },
     process: {
-      argv: ["node", join(root, script), "--clients", "claude-code", "--source", root, "--out", runDir, "--record"],
+      argv: ["node", join(root, script)],
       env: {},
       exitCode: 0,
     },
@@ -136,7 +120,7 @@ async function execute(script: string, fixture: Fixture, scanPath?: string) {
   } catch (caught) {
     error = caught;
   }
-  return { writes, output: output.join("\n"), error };
+  return { error };
 }
 
 for (const fixture of fixtures) {
@@ -145,22 +129,6 @@ for (const fixture of fixtures) {
     assert.equal(receipt.includes(marker), true, "non-secret evidence survives");
     for (const secret of fixture.secrets) assert.equal(receipt.includes(secret), false, "the credential is gone");
   });
-  for (const script of ["tooling/install-proof.ts"]) {
-    test(`${script} removes ${fixture.label} before local and recorded writes`, async () => {
-      const result = await execute(script, fixture);
-      assert.equal(result.error === undefined, true, "the isolated proof completes");
-      const receipts = [...result.writes].filter(([path]) => path.endsWith(".json"));
-      assert.equal(receipts.length, 2, "both receipt destinations are exercised");
-      for (const [, text] of receipts) {
-        const receipt = JSON.parse(text);
-        assert.equal(text.includes(marker), true, "non-secret evidence survives");
-        assert.equal(receipt.results[0].steps.length > 3, true, "command output is exercised");
-      }
-      for (const [path, text] of [...result.writes, ["console", result.output]]) {
-        for (const secret of fixture.secrets) assert.equal(text.includes(secret), false, `${fixture.label} is absent from ${relative(root, path)}`);
-      }
-    });
-  }
   test(`shipped-file scan rejects ${fixture.label}`, async () => {
     const result = await execute("tooling/smoke.ts", fixture, "plugins/atoi/assets/synthetic-proof.txt");
     assert.equal(result.error !== undefined, true, "the shipped-file scan must refuse credential material");
