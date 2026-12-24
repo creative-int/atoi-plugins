@@ -187,8 +187,12 @@ function claimCommit(client: Client, pkg: Package, label: string, step: Outcome,
     return;
   }
   const head = client.step("git", ["--git-dir", join(checkout, ".git"), "rev-parse", "HEAD"]);
+  if (head.exit !== 0) {
+    client.claim(claim, { finished: false, reason: "the client's copy names no commit" }, false, "");
+    return;
+  }
   const commit = head.stdout.trim();
-  client.result.commit = commit || null;
+  client.result.commit = commit;
   const difference = commit === pkg.commit ? "" : `: ${firstDifference(readFiles(pkg.clone), readFiles(checkout)) ?? "every file is the same"}`;
   client.claim(claim, head, commit === pkg.commit, `it holds ${short(commit)}${difference}`);
 }

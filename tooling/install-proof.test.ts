@@ -186,6 +186,26 @@ describe("install proof", { concurrency: true }, () => {
     }
   });
 
+  it("does not observe the commit of a client that keeps no history, even inside another repository", async () => {
+    const around = mkdtempSync(join(base, "history-"));
+    git(around, "init", "--quiet");
+    writeFileSync(join(around, "file"), "");
+    commitAll(around);
+    const run = await prove([...both, "--source", "owner/name"], {
+      machine: { claude: "keeps no history", codex: "keeps no history" },
+      github: { proof: source, clients: source },
+      out: join(around, "out"),
+    });
+    assert.equal(run.code, 2, run.output);
+    for (const client of ["claude-code", "codex"]) {
+      const { status, commit, assertions } = resultOf(run, client);
+      assert.deepEqual([status, commit], ["inconclusive", null]);
+      const [missed, ...others] = assertions.filter(({ held }: { held: boolean }) => !held);
+      assert.match(missed.evidence, /^not observed: .*no commit/);
+      assert.deepEqual(others, []);
+    }
+  });
+
   it("proves a branch on GitHub, and the receipt names it", async () => {
     const branched = copySource();
     git(branched, "switch", "--quiet", "--create", "try-it");

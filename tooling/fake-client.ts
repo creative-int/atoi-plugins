@@ -18,6 +18,7 @@ export type FakeSettings = {
     | "adds a file"
     | "drops a file"
     | "says another version"
+    | "keeps no history"
     | "loses the skill"
     | "hides the plugin folder"
     | "does not start the bridge"
@@ -53,6 +54,7 @@ function addMarketplace(source: string) {
     const [, ref] = source.split("@");
     root = join(home, "marketplaces/atoi");
     execFileSync("git", ["clone", "--quiet", ...(ref ? ["--branch", ref] : []), settings.remote!, root]);
+    if (settings.fault === "keeps no history") rmSync(join(root, ".git"), { recursive: true });
   }
   writeFileSync(stateFile, root);
   return root;
