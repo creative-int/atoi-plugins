@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 /**
  * Plays `claude`, `codex` or `cursor-agent` for the tests of the install proof. It knows the commands the proof uses
@@ -13,7 +13,17 @@ export type FakeSettings = {
   calls: string;
   /** The repository that `owner/name` leads to. */
   remote?: string;
-  fault?: "changes a file" | "adds a file" | "does not start the bridge" | "is not signed in" | "leaks";
+  fault?:
+    | "changes a file"
+    | "adds a file"
+    | "drops a file"
+    | "says another version"
+    | "loses the skill"
+    | "hides the plugin folder"
+    | "does not start the bridge"
+    | "does not ask for the tools"
+    | "is not signed in"
+    | "leaks";
   /** What `leaks` prints. */
   secret?: string;
 };
@@ -35,6 +45,7 @@ const marketplace = () => readFileSync(stateFile, "utf8");
 const pluginIn = (root: string) => join(root, "plugins/atoi");
 const installed = join(home, client === "claude" ? ".claude" : ".codex", "plugins/cache/atoi/atoi");
 const versionOf = (root: string): string => readJson(join(pluginIn(root), "plugin.json")).version;
+const saidVersion = () => (settings.fault === "says another version" ? "0.0.1" : versionOf(marketplace()));
 
 function addMarketplace(source: string) {
   let root = source;
@@ -55,6 +66,7 @@ function install() {
     mkdirSync(join(folder, "hooks"));
     writeFileSync(join(folder, "hooks/hooks.json"), "{}");
   }
+  if (settings.fault === "drops a file") rmSync(join(folder, "assets/logo.png"));
   return folder;
 }
 
@@ -75,7 +87,7 @@ function startBridge(folder: string): "connected" | "disconnected" | "absent" {
     { id: 0, method: "server/discover", params: {} },
     { id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: client, version: "1" } } },
     { method: "notifications/initialized" },
-    { id: 2, method: "tools/list" },
+    ...(settings.fault === "does not ask for the tools" ? [] : [{ id: 2, method: "tools/list" }]),
   ];
   const input = messages.map((message) => `${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`).join("");
   const answer = spawnSync(server.command, server.args, { input, encoding: "utf8" });
@@ -84,6 +96,12 @@ function startBridge(folder: string): "connected" | "disconnected" | "absent" {
 }
 
 const skillsIn = (folder: string) => (existsSync(folder) ? readdirSync(folder) : []);
+const pluginSkills = (folder: string) => (settings.fault === "loses the skill" ? [] : skillsIn(join(folder, "skills")));
+
+/** Codex reads the skills of the repository it works in. */
+function repositoryRoot(folder: string): string {
+  return existsSync(join(folder, ".git")) || folder === dirname(folder) ? folder : repositoryRoot(dirname(folder));
+}
 
 if (client === "claude") {
   const folder = () => join(installed, versionOf(marketplace()));
@@ -93,9 +111,9 @@ if (client === "claude") {
   else if (called("plugin", "marketplace", "list", "--json")) print([{ name: "atoi", installLocation: marketplace() }]);
   else if (called("plugin", "install", "atoi@atoi")) print(`✔ Successfully installed plugin: atoi@atoi ${install() && "(scope: user)"}`);
   else if (called("plugin", "list", "--json")) {
-    print([{ id: "atoi@atoi", version: versionOf(marketplace()), installPath: folder(), mcpServers: servers(folder()) }]);
+    print([{ id: "atoi@atoi", version: saidVersion(), installPath: folder(), mcpServers: servers(folder()) }]);
   } else if (called("plugin", "details", "atoi@atoi")) {
-    const skills = skillsIn(join(folder(), "skills"));
+    const skills = pluginSkills(folder());
     print(`Component inventory\n  Skills (${skills.length})  ${skills.join(", ")}\n  Agents (0)`);
   } else if (called("mcp", "list")) {
     const configFile = join(home, ".claude.json");
@@ -112,25 +130,28 @@ if (client === "codex") {
   const folder = () => join(installed, versionOf(marketplace()));
   if (called("--version")) print("codex-cli 0.180.0");
   else if (called("plugin", "marketplace", "add")) print({ marketplaceName: "atoi", installedRoot: addMarketplace(args[3]) });
-  else if (called("plugin", "add", "atoi@atoi", "--json")) print({ pluginId: "atoi@atoi", version: versionOf(marketplace()), installedPath: install() });
+  else if (called("plugin", "add", "atoi@atoi", "--json")) print({ pluginId: "atoi@atoi", version: saidVersion(), installedPath: install() });
   else if (called("plugin", "list")) print(`Marketplace \`atoi\`\n${marketplace()}/.agents/plugins/marketplace.json\n\natoi@atoi  installed, enabled`);
   else if (called("mcp", "list", "--json")) {
+    const env = settings.fault === "hides the plugin folder" ? {} : { PLUGIN_ROOT: folder(), PLUGIN_DATA: join(home, "data") };
     print(
       Object.entries(servers(folder())).map(([name, { type, command, args: words }]) => ({
         name,
         enabled: true,
-        transport: { type, command, args: words, env: { PLUGIN_ROOT: folder(), PLUGIN_DATA: join(home, "data") } },
+        transport: { type, command, args: words, env },
       })),
     );
   } else if (called("debug", "prompt-input")) {
     startBridge(folder());
-    const roots = [join(home, ".agents/skills"), join(folder(), "skills")];
+    const own = [join(home, ".agents/skills"), join(repositoryRoot(process.cwd()), ".agents/skills")];
+    const skills = [
+      ...own.flatMap((folder) => skillsIn(folder).map((name) => ({ name, folder }))),
+      ...pluginSkills(folder()).map((name) => ({ name: `atoi:${name}`, folder: join(folder(), "skills") })),
+    ];
     const lines = [
-      "the instructions of the client, which belong to nobody else",
-      ...roots.map((root, index) => `- \`r${index}\` = \`${root}\``),
-      ...roots.flatMap((root, index) =>
-        skillsIn(root).map((skill) => `- ${index ? "atoi:" : ""}${skill}: words (file: r${index}/${skill}/SKILL.md)`),
-      ),
+      "the instructions of the client, which are not ours to publish",
+      ...skills.map((skill, index) => `- \`r${index}\` = \`${skill.folder}\``),
+      ...skills.map(({ name }, index) => `- ${name}: words (file: r${index}/${name.replace("atoi:", "")}/SKILL.md)`),
     ];
     print([{ role: "developer", content: [{ type: "input_text", text: lines.join("\n") }] }]);
   } else throw new Error(`the fake codex does not know: ${args.join(" ")}`);
@@ -146,6 +167,7 @@ if (client === "cursor-agent") {
     appendFileSync(join(home, "cursor-agent-logs-1/session-1.log"), `plugin-atoi-atoi ${state}\n`);
     const [, skill] = args.at(-1)!.match(/^\/(\S+) /) ?? [];
     const marker = skill && readFileSync(join(folder, "skills", skill, "SKILL.md"), "utf8").match(/Calibration marker: (\S+)/)?.[1];
-    print({ type: "result", result: marker ?? "OK", session_id: "7d24eb54-a58b-42ec-83b0-d78a8fc8e555" });
+    const answer = settings.fault === "loses the skill" ? "NOT-LOADED" : (marker ?? "OK");
+    print({ type: "result", result: answer, session_id: "7d24eb54-a58b-42ec-83b0-d78a8fc8e555" });
   } else throw new Error(`the fake cursor-agent does not know: ${args.join(" ")}`);
 }

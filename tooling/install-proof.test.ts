@@ -66,12 +66,16 @@ type Case = {
   cwd?: string;
   /** The checkout whose tool runs. */
   tool?: string;
+  /** Shell commands that run before a client does. */
+  before?: Record<string, string>;
+  out?: string;
 };
 
 /** Runs the install proof on a machine that has only the given clients. */
 async function prove(args: string[], given: Case = {}) {
   const machine = mkdtempSync(join(base, "machine-"));
-  const [bin, home, out] = ["bin", "home", "out"].map((name) => join(machine, name));
+  const [bin, home] = ["bin", "home"].map((name) => join(machine, name));
+  const out = given.out ?? join(machine, "out");
   for (const folder of [bin, home]) mkdirSync(folder);
   symlinkSync(hostGit, join(bin, "git"));
   const calls = join(machine, "calls.jsonl");
@@ -80,7 +84,7 @@ async function prove(args: string[], given: Case = {}) {
     const settings = join(machine, `${client}.json`);
     const { secret, github } = given;
     writeFileSync(settings, JSON.stringify({ calls, remote: github?.clients, fault, secret } satisfies Record<keyof FakeSettings, unknown>));
-    program(join(bin, client), `exec "${process.execPath}" "${join(repoRoot, "tooling/fake-client.ts")}" "${settings}" ${client} "$@"`);
+    program(join(bin, client), `${given.before?.[client] ?? ":"}\nexec "${process.execPath}" "${join(repoRoot, "tooling/fake-client.ts")}" "${settings}" ${client} "$@"`);
   }
   for (const [name, script] of Object.entries(given.programs ?? {})) program(join(bin, name), script);
 
@@ -138,20 +142,32 @@ describe("install proof", { concurrency: true }, () => {
     }
   });
 
-  for (const [client, name] of [["claude", "claude-code"], ["codex", "codex"]] as const) {
-    it(`fails ${name} and names the file when an installed file differs from the clone`, async () => {
-      const run = await prove(["--clients", name, "--source", source], { machine: { [client]: "changes a file" } });
+  const faults: Array<[fault: FakeSettings["fault"], claude: RegExp, codex: RegExp]> = [
+    ["changes a file", /^skills\/atoi\/SKILL\.md has other content$/, /^skills\/atoi\/SKILL\.md has other content$/],
+    ["adds a file", /^hooks\/hooks\.json is extra$/, /^hooks\/hooks\.json is extra$/],
+    ["drops a file", /^assets\/logo\.png is missing$/, /^assets\/logo\.png is missing$/],
+    ["says another version", /^version 0\.0\.1$/, /"version": "0\.0\.1"/],
+    ["loses the skill", /^Skills \(0\)/, /^not listed: atoi:atoi$/],
+    ["does not ask for the tools", /asked for server\/discover, initialize, notifications\/initialized$/, /asked for .*initialized$/],
+  ];
+  for (const [fault, claude, codex] of faults) {
+    it(`fails a client that ${fault}, and says so`, async () => {
+      const run = await prove([...both, "--source", source], { machine: { claude: fault, codex: fault } });
       assert.equal(run.code, 1);
-      assert.equal(resultOf(run, name).status, "failed");
-      assert.deepEqual(contradicted(run, name).map(({ evidence }) => evidence), ["skills/atoi/SKILL.md has other content"]);
-      assert.match(run.output, /skills\/atoi\/SKILL\.md has other content/);
+      for (const [client, evidence] of [["claude-code", claude], ["codex", codex]] as const) {
+        assert.equal(resultOf(run, client).status, "failed");
+        const [found, ...others] = contradicted(run, client);
+        assert.match(found.evidence, evidence);
+        assert.deepEqual(others, [], "nothing else is contradicted");
+        assert.ok(run.output.includes(found.evidence.trim().split("\n")[0]), "the person who runs it reads the same");
+      }
     });
   }
 
-  it("fails when the client holds a file that the clone does not have", async () => {
-    const run = await prove(["--clients", "claude-code", "--source", source], { machine: { claude: "adds a file" } });
+  it("fails Codex when it does not tell the bridge where the plugin is", async () => {
+    const run = await prove(["--clients", "codex", "--source", source], { machine: { codex: "hides the plugin folder" } });
     assert.equal(run.code, 1);
-    assert.deepEqual(contradicted(run, "claude-code").map(({ evidence }) => evidence), ["hooks/hooks.json is extra"]);
+    assert.deepEqual(contradicted(run, "codex").map(({ claim }) => claim.replace(/.*, and /, "")), ["Codex gives it PLUGIN_ROOT and PLUGIN_DATA"]);
   });
 
   it("fails when GitHub moved between the clone and the client, and names the first file that differs", async () => {
@@ -206,7 +222,9 @@ describe("install proof", { concurrency: true }, () => {
     const run = await prove([...both, "--source", broken], { machine: working });
     assert.equal(run.code, 1);
     for (const client of ["claude-code", "codex"]) {
-      assert.match(contradicted(run, client).map(({ evidence }) => evidence).join("\n"), /was run as `atoi mcp server`/);
+      const [declares, starts] = contradicted(run, client);
+      assert.match(declares.claim, /declares the bridge `atoi mcp serve`/);
+      assert.match(starts.evidence, /was run as `atoi mcp server`/);
     }
   });
 
@@ -322,16 +340,32 @@ describe("install proof", { concurrency: true }, () => {
     }
   });
 
-  it("fails Codex when a skill from outside its home is in the prompt, and never shows a skill of the host", async () => {
+  const addSkill = (folder: string, name: string) => {
+    mkdirSync(join(folder, ".agents/skills", name), { recursive: true });
+    writeFileSync(join(folder, ".agents/skills", name, "SKILL.md"), "");
+  };
+
+  it("keeps the skills of the host's home and of the folder around the run out of Codex", async () => {
     const host = mkdtempSync(join(base, "host-"));
-    mkdirSync(join(host, ".agents/skills/host-only"), { recursive: true });
-    writeFileSync(join(host, ".agents/skills/host-only/SKILL.md"), "");
-    const run = await prove(["--clients", "codex", "--source", source], { machine: working, env: { HOME: host } });
+    addSkill(host, "host-only");
+    const around = mkdtempSync(join(base, "around-"));
+    addSkill(around, "around-only");
+    git(around, "init", "--quiet");
+    const out = join(around, "out");
+    const run = await prove(["--clients", "codex", "--source", source], { machine: working, env: { HOME: host }, out });
     assert.equal(run.code, 0, run.output);
-    assert.doesNotMatch(run.text!, /host-only/);
+    assert.doesNotMatch(run.text!, /host-only|around-only/);
     const claim = resultOf(run, "codex").assertions.find((entry: any) => /no skill from outside/.test(entry.claim));
-    assert.equal(claim.held, true);
-    assert.match(claim.evidence, /1 skill/);
+    assert.match(claim.evidence, /^skills listed: atoi:atoi$/);
+  });
+
+  it("fails Codex when its prompt lists a skill from somewhere else", async () => {
+    const elsewhere = mkdtempSync(join(base, "elsewhere-"));
+    addSkill(elsewhere, "smuggled");
+    const reach = `link="$HOME/.agents"; [ -e "$link" ] || ln -s "${elsewhere}/.agents" "$link"`;
+    const run = await prove(["--clients", "codex", "--source", source], { machine: working, before: { codex: reach } });
+    assert.equal(run.code, 1);
+    assert.match(contradicted(run, "codex").map(({ evidence }) => evidence).join(), /^smuggled from /);
   });
 
   it("keeps credentials, addresses, ids and the paths of the machine out of the receipt", async () => {
@@ -396,6 +430,12 @@ describe("install proof", { concurrency: true }, () => {
     assert.equal(resultOf(run, "cursor").status, "proven");
   });
 
+  it("fails Cursor when the agent does not have the instructions of the skill", async () => {
+    const run = await prove(["--clients", "cursor", "--source", source], { machine: { "cursor-agent": "loses the skill" } });
+    assert.equal(run.code, 1);
+    assert.match(contradicted(run, "cursor")[0].evidence, /the agent answered "NOT-LOADED"/);
+  });
+
   it("calls Cursor inconclusive, not failed, when it is not signed in", async () => {
     const run = await prove(["--clients", "cursor", "--source", source], { machine: { "cursor-agent": "is not signed in" } });
     assert.equal(run.code, 2);
@@ -419,7 +459,7 @@ describe("install proof", { concurrency: true }, () => {
     const client = startClient("codex", mkdtempSync(join(base, "hangs-")));
     const result = runProver(client, () => {
       const step = client.step(process.execPath, ["-e", "setTimeout(() => {}, 60_000)"], { timeoutMs: 200 });
-      client.claim("it installs", step, false, step.output);
+      client.claim("it installs", step, true, step.output);
     });
     assert.equal(result.status, "inconclusive");
     assert.deepEqual([result.assertions[0].observed, result.assertions[0].held], [false, false]);

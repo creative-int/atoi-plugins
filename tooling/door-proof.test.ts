@@ -16,13 +16,13 @@ const redirect = "http://127.0.0.1:49152/callback";
 type Answer = (request: { url: URL; init: RequestInit }) => Response;
 type Server = Record<string, Answer>;
 
-const refuse: Answer = () =>
+const refuse = ({ status = 401, scope = "operator", base = origin } = {}): Answer => () =>
   Response.json(
     { error: "a token is needed" },
     {
-      status: 401,
+      status,
       headers: {
-        "www-authenticate": `Bearer realm="x", resource_metadata="${origin}/.well-known/oauth-protected-resource/api/mcp", scope="operator"`,
+        "www-authenticate": `Bearer realm="x", resource_metadata="${base}/.well-known/oauth-protected-resource/api/mcp", scope="${scope}"`,
       },
     },
   );
@@ -42,7 +42,7 @@ const serverMetadata = (change: object = {}): Answer => () =>
     scopes_supported: ["operator", "offline_access"],
     ...change,
   });
-const sendBack = (error: string, description: string, change: Record<string, string> = {}): Answer => ({ url }) => {
+const sendBack = (error: string, description: string, change: Record<string, string> = {}, to = redirect): Answer => ({ url }) => {
   const query = new URLSearchParams({
     error,
     error_description: description,
@@ -50,22 +50,24 @@ const sendBack = (error: string, description: string, change: Record<string, str
     iss: origin,
     ...change,
   });
-  return new Response(null, { status: 302, headers: { location: `${redirect}?${query}` } });
+  return new Response(null, { status: 302, headers: { location: `${to}?${query}` } });
 };
 const tokenError = (error: string, status = 400): Answer => () => Response.json({ error }, { status });
 
+const serverMetadataPath = "/.well-known/oauth-authorization-server";
 const correct: Server = {
-  initialize: refuse,
-  "tools/list": refuse,
-  "tools/call": refuse,
+  initialize: refuse(),
+  "tools/list": refuse(),
+  "tools/call": refuse(),
   "/.well-known/oauth-protected-resource/api/mcp": metadata(),
   "/.well-known/oauth-protected-resource": metadata(),
-  "/.well-known/oauth-authorization-server": serverMetadata(),
+  [serverMetadataPath]: serverMetadata(),
   "/api/oauth/authorize": sendBack("invalid_request", "PKCE with an S256 challenge is required."),
   "/api/oauth/token": tokenError("invalid_grant"),
 };
 
 const simulate = (server: Server) => async (input: string | URL | Request, init: RequestInit = {}) => {
+  if (init.redirect !== "manual") throw new Error("a redirect would be followed and never seen");
   const url = new URL(String(input));
   const about = url.pathname === "/api/mcp" ? JSON.parse(String(init.body)).method : url.pathname;
   const answer = server[about];
@@ -86,6 +88,105 @@ test("a correct server is proven, and the receipt follows from its claims", asyn
 const answered = (result: object): Answer => () => Response.json({ jsonrpc: "2.0", id: 1, result });
 const faults: Array<[title: string, change: Server, claim: RegExp, evidence: RegExp]> = [
   [
+    "refuses with 403 instead of 401",
+    { "tools/list": refuse({ status: 403 }) },
+    /^`tools\/list` without a token is refused with 401/,
+    /^403/,
+  ],
+  [
+    "names another scope in one refusal",
+    { "tools/call": refuse({ scope: "everything" }) },
+    /^every refusal names scope="operator"/,
+    /scope="everything"/,
+  ],
+  [
+    "names a metadata address without https in one refusal",
+    { initialize: refuse({ base: "http://hosted.example" }) },
+    /^every refusal names an https resource_metadata address/,
+    /resource_metadata="http:/,
+  ],
+  [
+    "redirects a request for the resource metadata",
+    { "/.well-known/oauth-protected-resource": () => new Response(null, { status: 302, headers: { location: `${origin}/elsewhere` } }) },
+    /^resource metadata is served at https:\/\/hosted\.example\/\.well-known\/oauth-protected-resource as JSON, with no redirect/,
+    /^302 .*elsewhere/,
+  ],
+  [
+    "offers offline_access as a scope of the resource",
+    { "/.well-known/oauth-protected-resource": metadata({ scopes_supported: ["operator", "offline_access"] }) },
+    /^every metadata document lists the scope operator and not offline_access/,
+    /offline_access/,
+  ],
+  [
+    "has no authorization server metadata",
+    { [serverMetadataPath]: () => new Response("not here", { status: 404 }) },
+    /^authorization server metadata is served as JSON/,
+    /^404/,
+  ],
+  [
+    "names another issuer than the authorization server it was named as",
+    {
+      [serverMetadataPath]: serverMetadata({ issuer: `${origin}/` }),
+      "/api/oauth/authorize": sendBack("invalid_request", "PKCE is required.", { iss: `${origin}/` }),
+    },
+    /^issuer equals the named authorization server exactly/,
+    /"https:\/\/hosted\.example\/"/,
+  ],
+  [
+    "names a token endpoint without https",
+    { [serverMetadataPath]: serverMetadata({ token_endpoint: "http://hosted.example/api/oauth/token" }) },
+    /^authorization_endpoint and token_endpoint are https/,
+    /"http:/,
+  ],
+  [
+    "does not read client metadata documents",
+    { [serverMetadataPath]: serverMetadata({ client_id_metadata_document_supported: false }) },
+    /^client_id_metadata_document_supported is true/,
+    /^false/,
+  ],
+  [
+    "asks every client to prove itself at the token endpoint",
+    { [serverMetadataPath]: serverMetadata({ token_endpoint_auth_methods_supported: ["client_secret_basic"] }) },
+    /token_endpoint_auth_methods_supported includes none/,
+    /client_secret_basic/,
+  ],
+  [
+    "does not say that it returns iss",
+    { [serverMetadataPath]: serverMetadata({ authorization_response_iss_parameter_supported: undefined }) },
+    /^authorization_response_iss_parameter_supported is true/,
+    /^absent$/,
+  ],
+  [
+    "does not offer refresh tokens",
+    { [serverMetadataPath]: serverMetadata({ grant_types_supported: ["authorization_code"] }) },
+    /^grant_types_supported includes authorization_code and refresh_token/,
+    /^\["authorization_code"\]$/,
+  ],
+  [
+    "names a registration endpoint without https",
+    { [serverMetadataPath]: serverMetadata({ registration_endpoint: "http://hosted.example/api/oauth/register" }) },
+    /^registration_endpoint is https/,
+    /"http:/,
+  ],
+  [
+    "does not list offline_access",
+    { [serverMetadataPath]: serverMetadata({ scopes_supported: ["operator"] }) },
+    /^scopes_supported lists offline_access/,
+    /^\["operator"\]$/,
+  ],
+  [
+    "sends the refusal for the missing challenge to another address",
+    { "/api/oauth/authorize": sendBack("invalid_request", "PKCE is required.", {}, "https://other.example/callback") },
+    /^an authorization request without a PKCE challenge is sent back/,
+    /other\.example/,
+  ],
+  [
+    "answers the unknown code with status 200",
+    { "/api/oauth/token": tokenError("invalid_grant", 200) },
+    /^the token endpoint reads a form and answers an unknown code with invalid_grant/,
+    /^200/,
+  ],
+  [
     "names another resource in the root metadata document",
     { "/.well-known/oauth-protected-resource": metadata({ resource: "https://other.example/api/mcp" }) },
     /^every metadata document names the resource/,
@@ -99,7 +200,7 @@ const faults: Array<[title: string, change: Server, claim: RegExp, evidence: Reg
   ],
   [
     "also offers the plain challenge method",
-    { "/.well-known/oauth-authorization-server": serverMetadata({ code_challenge_methods_supported: ["S256", "plain"] }) },
+    { [serverMetadataPath]: serverMetadata({ code_challenge_methods_supported: ["S256", "plain"] }) },
     /^S256 is the only code challenge method offered/,
     /plain/,
   ],
@@ -185,6 +286,16 @@ test("one address that cannot be reached keeps the run from being proven, and is
   assert.equal(receipt.held, receipt.total - 1);
 });
 
+test("an answer that breaks off is not observed, even when its first part was right", async () => {
+  const breaksOff: Answer = (request) => {
+    const { status, headers } = refuse()(request);
+    return new Response(new ReadableStream({ pull: (body) => body.error(new Error("the connection closed")) }), { status, headers });
+  };
+  const receipt = await prove({ ...correct, initialize: breaksOff });
+  assert.equal(receipt.status, "inconclusive");
+  assert.deepEqual(receipt.checks.filter((check) => !check.held).map(({ observed }) => observed), [false]);
+});
+
 test("a credential in any answer stays out of the receipt", async () => {
   const secret = ["atoi", "oauth", "a1".repeat(32)].join("_");
   const leaky = Object.fromEntries(
@@ -223,10 +334,24 @@ test("a receipt names the version of the check that made it", async () => {
   assert.match(tool.sha256, /^[0-9a-f]{64}$/);
 });
 
-const run = (...args: string[]) => {
-  const result = spawnSync(process.execPath, [join(repoRoot, "tooling/door-proof.ts"), ...args], { encoding: "utf8" });
+/** Runs the tool. Whatever it asks for gets the given answer, so nothing leaves this machine. */
+const runWith = (answer: string, ...args: string[]) => {
+  const fetch = `data:text/javascript,${encodeURIComponent(`globalThis.fetch = async () => { ${answer} };`)}`;
+  const result = spawnSync(process.execPath, ["--import", fetch, join(repoRoot, "tooling/door-proof.ts"), ...args], { encoding: "utf8" });
   return { code: result.status, output: `${result.stdout}${result.stderr}` };
 };
+
+const run = (...args: string[]) => runWith('throw new Error("nothing may be asked here")', ...args);
+
+test("the exit code tells a faulty server from a dead network, and a dead network is never recorded", () => {
+  const faulty = runWith("return new Response('hello')");
+  assert.equal(faulty.code, 1, faulty.output);
+  assert.match(faulty.output, /FAILED: `initialize` without a token is refused/);
+  const dead = runWith('throw new TypeError("fetch failed")', "--record");
+  assert.equal(dead.code, 2, dead.output);
+  assert.match(dead.output, /Nothing is recorded/);
+  assert.match(dead.output, /"recorded": null/);
+});
 
 test("--help prints how to use the tool and asks nothing", () => {
   const { code, output } = run("--help");

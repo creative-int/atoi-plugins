@@ -125,6 +125,8 @@ export function startClient(name: ClientName, runFolder: string, redact = scrubC
   const home = homeOf(name, runFolder);
   const [bin, workspace] = ["bin", "workspace"].map((part) => join(runFolder, name, part));
   for (const folder of [home, bin, workspace]) mkdirSync(folder, { recursive: true });
+  // A client looks for skills up to the root of the repository it works in. This makes the empty workspace that root.
+  runProgram("git", ["init", "--quiet", workspace]);
   const log = putStandIn(bin, atoi);
   const names = name === "cursor" ? [...passedOn, "CURSOR_API_KEY"] : passedOn;
   const env = {
@@ -184,7 +186,7 @@ function claimCommit(client: Client, pkg: Package, label: string, step: Outcome,
     client.claim(claim, step.finished ? { finished: false, reason: "the client does not say where its copy is" } : step, false, "");
     return;
   }
-  const head = client.step("git", ["-C", checkout, "rev-parse", "HEAD"]);
+  const head = client.step("git", ["--git-dir", join(checkout, ".git"), "rev-parse", "HEAD"]);
   const commit = head.stdout.trim();
   client.result.commit = commit || null;
   const difference = commit === pkg.commit ? "" : `: ${firstDifference(readFiles(pkg.clone), readFiles(checkout)) ?? "every file is the same"}`;
@@ -322,7 +324,7 @@ function proveCodex(client: Client, pkg: Package) {
     `the prompt of ${label} lists no skill from outside the home of this run`,
     prompt,
     prompt.exit === 0 && outside.length === 0,
-    outside.length === 0 ? `${skills.length} skills, all from inside it` : outside.map(({ name, path }) => `${name} from ${path}`).join(", "),
+    outside.length === 0 ? `skills listed: ${skills.map(({ name }) => name).join(", ")}` : outside.map(({ name, path }) => `${name} from ${path}`).join(", "),
   );
   claimBridge(client, pkg, label, prompt);
 }
@@ -515,6 +517,7 @@ function main(argv: string[]): number {
     ...clientNames.map((name): [string, string] => [homeOf(name, runFolder), "<home>"]),
     [runFolder, "<run>"],
     ...(source.marketplace ? [] : [[source.url, "<source>"] as [string, string]]),
+    [repoRoot, "<repo>"],
     [homedir(), "~"],
   ]);
   const atoi = findAtoi();
