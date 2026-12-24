@@ -171,7 +171,11 @@ describe("package", { concurrency: availableParallelism() }, () => {
     "no frontmatter": (copy) => copy.write(SKILL, "# Atoi\n"),
     "a skill folder without its page": (copy) => copy.write("plugins/atoi/skills/empty/references/a.md", "x"),
   });
-  refuses("a file over the asset size limit", checkPackage, /asset size/, { "a big picture": (copy) => copy.write("plugins/atoi/assets/big.png", "x".repeat(100_001)) });
+  refuses("a file over the asset size limit", checkPackage, /asset size/, {
+    "a big picture": (copy) => copy.write("plugins/atoi/assets/big.png", "x".repeat(100_001)),
+    "another big logo": (copy) => copy.write("plugins/atoi/assets/logo.png", "x".repeat(1_357_655)),
+    "too much in all": (copy) => ["one", "two", "three"].forEach((name) => copy.write(`plugins/atoi/assets/${name}.png`, "x".repeat(90_000))),
+  });
   refuses("a manifest or server file outside the format", checkPackage, /closed schema|no supported type|env must not/, {
     "an extra field": change(MANIFEST, (json) => (json.skills = "./skills")),
     "a server without a type": change("plugins/atoi/mcp.json", (json) => delete json.mcpServers.atoi.type),

@@ -20,9 +20,9 @@ Generated from `items.json` by the fleet-10 validator. Do not edit.
 
 | Status | P0 | P1 | P2 | P3 |
 |---|---|---|---|---|
-| open | 0 | 2 | 5 | 1 |
+| open | 0 | 2 | 6 | 1 |
 | doing | 0 | 0 | 4 | 0 |
-| built | 1 | 16 | 20 | 5 |
+| built | 1 | 16 | 19 | 5 |
 | verified | 0 | 0 | 0 | 0 |
 | blocked | 0 | 0 | 0 | 0 |
 | dropped | 0 | 0 | 0 | 0 |
@@ -789,7 +789,7 @@ Note: Waits on the merge to main, which is the owner's. Prepared step after the 
 
 ### ATOIP-042 An install is small
 
-performance-cost · plugins/atoi/assets/logo.png · built · swarm
+performance-cost · plugins/atoi/assets/logo.png · open · owner-ruling
 
 **Today:** One logo is 97.6% of what every person downloads: 1.36 MB for a mark that is shown at 88 pixels.
 
@@ -802,6 +802,8 @@ performance-cost · plugins/atoi/assets/logo.png · built · swarm
 | A1 | The logo is a square PNG under 100 KB and the whole plugin is under 200 KB | static | `test $(stat -c %s plugins/atoi/assets/logo.png) -lt 100000 && test $(du -sb plugins/atoi \| cut -f1) -lt 200000` | exit 0 |  |
 | A2 | The new file shows the same mark | visual | `Compare both files at 88 and 256 px on a dark ground` | no visible difference |  |
 | A3 | An asset over the limit fails verify | unit | `node --test --test-reporter=spec --test-name-pattern="asset size" tooling/guards.test.ts \| grep "✔ .*asset size"` | exit 0, one test run |  |
+
+Note: The smaller logo is made and waits for the owner: `git checkout 981bbfd -- plugins/atoi/assets/logo.png` puts it in place, and LOGO_TODAY in tooling/checks/package.ts goes. A resized image does not carry the record of origin (C2PA) that is embedded in today's file, so the owner chooses. Everything else that ships is held to the limit now.
 
 ### ATOIP-048 Each open pull request has an answer
 

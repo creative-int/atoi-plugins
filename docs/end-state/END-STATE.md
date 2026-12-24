@@ -58,7 +58,7 @@ In particular:
 
 ## Decisions for the owner
 
-1. **Which mark goes on a light page?** The logo is white on transparent, so it cannot be seen on white. Recommended: use Atoi's app icon, which has its own ground. (ATOIP-021)
+1. **Which mark goes on a light page?** The logo is white on transparent, so it cannot be seen on white. Recommended: use Atoi's app icon, which has its own ground. (ATOIP-021) If today's logo stays, may the 64 KB version replace the 1.36 MB one? It looks the same, and it does not carry the record of origin that is embedded in the original. Recommended: yes. (ATOIP-042)
 2. **What happens to the four open pull requests?** The recommendations are below. (ATOIP-048)
 3. **Will you merge and release 0.4.0?** People install from `main`, so nothing here reaches anyone until then. After the merge come the receipts, the tag and the CLI's pin. (ATOIP-041)
 4. **Will you record one signed-in run?** It is the only way to show an agent using Atoi through the plugin. (ATOIP-020)
