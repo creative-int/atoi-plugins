@@ -27,6 +27,7 @@ function holdsCredential(text: string): boolean {
 export function checkPrivate(root: string): string {
   const files = repoFiles(root);
   const problems: string[] = [];
+  const excepted: string[] = [];
   for (const path of files) {
     const name = scrubCredentials(path);
     const full = join(root, path);
@@ -37,6 +38,7 @@ export function checkPrivate(root: string): string {
       const match = pattern.exec(text);
       if (match) problems.push(`${name}:${lineOf(text, match.index)} ${message}`);
     };
+    if (allowed("home path") && HOME.test(text)) excepted.push(path);
     if (!allowed("home path") && path !== "tooling/checks/private.ts") {
       find(HOME, "contains a private path from somebody's computer");
       find(SCRATCH, "contains a private path to a scratch folder");
@@ -46,5 +48,6 @@ export function checkPrivate(root: string): string {
     if (!allowed("credential") && holdsCredential(text)) problems.push(`${name} contains a credential, or something shaped like one`);
   }
   if (problems.length > 0) refuse(problems.join("\n"));
-  return `${files.length} files hold no private path, deployment host, credential or placeholder`;
+  const old = excepted.length > 0 ? `, except the private address that old receipts cite: ${excepted.join(", ")}` : "";
+  return `${files.length} files hold no private path, deployment host, credential or placeholder${old}`;
 }
