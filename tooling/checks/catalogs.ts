@@ -10,6 +10,9 @@ const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** The registry schema that server.json was compared with, on 2026-12-24. */
+const REGISTRY_SCHEMA = "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json";
+
 /** What the Atoi CLI reads to recognise this package before it installs it. Changing one breaks that command. */
 const CLI_CONTRACT = {
   name: "io.github.creative-int/atoi",
@@ -101,7 +104,7 @@ function checkServerJson(root: string, manifest: Json) {
   const fail = (message: string) => refuse(`server.json ${message}`);
   if (typeof server.description !== "string" || server.description.length < 1 || server.description.length > 100) fail("needs a description of 1 to 100 characters, a limit of the registry's schema");
   if (server.version !== manifest.version) fail(`needs the version ${manifest.version}`);
-  if (!/^https:\/\/static\.modelcontextprotocol\.io\/schemas\/\d{4}-\d\d-\d\d\/server\.schema\.json$/.test(server.$schema)) fail("names no registry schema");
+  if (server.$schema !== REGISTRY_SCHEMA) fail(`needs the $schema ${REGISTRY_SCHEMA}`);
   const contract = "breaks the CLI contract: `atoi plugin install` recognises this package by it. Talk to the Atoi product team first";
   if (server.name !== CLI_CONTRACT.name) fail(`has the name ${server.name}, which ${contract}`);
   if (server.repository?.url !== CLI_CONTRACT.repository) fail(`has the repository ${server.repository?.url}, which ${contract}`);

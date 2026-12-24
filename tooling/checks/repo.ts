@@ -4,6 +4,15 @@ import { join } from "node:path";
 import { atoiConfig } from "../../atoi.config.ts";
 import { readJson, readText, refuse, repoFiles } from "./files.ts";
 
+/** What `pnpm verify` runs. A shorter one would pass everything, so a change here is a change to the rules. */
+const SCRIPTS: Record<string, string> = {
+  verify: "pnpm run check:generated && pnpm run typecheck && pnpm run smoke && pnpm run test",
+  "check:generated": "node tooling/generate.ts --check",
+  typecheck: "tsc --noEmit",
+  smoke: "node tooling/smoke.ts",
+  test: 'node --test "tooling/**/*.test.ts"',
+};
+
 /** Checks the facts this repository states about itself, for people, agents and the workspace linter. */
 export function checkRepo(root: string): string {
   const guide = join(root, "CLAUDE.md");
@@ -19,6 +28,8 @@ export function checkRepo(root: string): string {
   if (manifest.repoProfile !== contract.profile) refuse("package.json and repo.contract.json name different profiles");
   if (manifest.private !== true) refuse("package.json must stay private: nothing is published to npm from here");
   for (const path of manifest.files) if (!existsSync(join(root, path))) refuse(`package.json lists ${path}, which is not here`);
+
+  for (const [name, command] of Object.entries(SCRIPTS)) if (manifest.scripts[name] !== command) refuse(`pnpm ${name} must be \`${command}\``);
 
   // Commands in a page have to be in package.json.
   for (const page of repoFiles(root).filter((path) => path.endsWith(".md") && !path.startsWith("docs/end-state/"))) {

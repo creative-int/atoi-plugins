@@ -697,7 +697,7 @@ security · tooling/scrub.ts · built · swarm
 
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
-| A1 | Each listed secret shape is removed, and each listed harmless text is left alone | unit | `node --test tooling/scrub.test.ts` | exit 0; more tests than the 123 on main |  |
+| A1 | Each listed secret shape is removed, and each listed harmless text is left alone | unit | `node --test tooling/scrub.test.ts` | exit 0; one test for each shape and one for the harmless texts |  |
 | A2 | A synthetic token in AGENTS.md, tooling/ or the workflow fails verify | unit | `node --test --test-reporter=spec --test-name-pattern="credential" tooling/guards.test.ts \| grep "✔ .*credential"` | exit 0; one case for each place |  |
 
 ### ATOIP-037 The hosted-connection proof fails for a faulty server

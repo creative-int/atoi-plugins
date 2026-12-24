@@ -5,8 +5,11 @@ import { lineOf, readText, refuse, repoFiles } from "./files.ts";
 /** Machines that GitHub provides and throws away after each job. */
 const HOSTED = /^(ubuntu|macos|windows)-(latest|\d+(\.\d+)?)$/;
 
-type Step = { uses?: string; with?: Record<string, unknown> };
-type Job = { "runs-on"?: unknown; uses?: string; "timeout-minutes"?: number; permissions?: unknown; steps?: Step[] };
+/** What has to run for every pull request: all checks, and the plugin in the real clients. */
+const NEEDED = [/^pnpm verify$/, /^node tooling\/install-proof\.ts --clients claude-code,codex --source \.$/];
+
+type Step = { uses?: string; run?: string; if?: unknown; "continue-on-error"?: unknown; with?: Record<string, unknown> };
+type Job = { if?: unknown; "continue-on-error"?: unknown; "runs-on"?: unknown; uses?: string; "timeout-minutes"?: number; permissions?: unknown; steps?: Step[] };
 type Workflow = { on?: string | string[] | Record<string, unknown>; permissions?: unknown; jobs?: Record<string, Job> };
 
 /**
@@ -16,6 +19,7 @@ type Workflow = { on?: string | string[] | Record<string, unknown>; permissions?
 export function checkWorkflows(root: string): string {
   const files = repoFiles(root).filter((path) => /^\.github\/.*\.ya?ml$/.test(path) && !/dependabot\.ya?ml$/.test(path));
   if (files.length === 0) refuse(".github/workflows holds no workflow, so nothing checks a pull request");
+  const run: string[] = [];
   for (const path of files) {
     const text = readText(root, path);
     const workflow = parse(text) as Workflow & { runs?: { steps?: Step[] } };
@@ -31,6 +35,11 @@ export function checkWorkflows(root: string): string {
       }
       if (!(Number(job["timeout-minutes"]) <= 30)) fail(`the job ${name} needs a \`timeout-minutes\` of at most 30`);
     }
+    if (triggers.includes("pull_request")) {
+      const counts = (part: Step | Job) => part.if === undefined && part["continue-on-error"] === undefined;
+      const jobs = Object.values(workflow.jobs ?? {}).filter(counts);
+      run.push(...jobs.flatMap((job) => (job.steps ?? []).filter(counts).map((step) => step.run?.trim() ?? "")));
+    }
     const steps = [...Object.values(workflow.jobs ?? {}).flatMap((job) => job.steps ?? []), ...(workflow.runs?.steps ?? [])];
     for (const { uses, with: options } of steps) {
       if (!uses || uses.startsWith("./")) continue;
@@ -39,5 +48,6 @@ export function checkWorkflows(root: string): string {
     }
     for (const match of text.matchAll(/^.*\buses: *([^\s#]+@[0-9a-f]{40})(?! +# v\d)/gm)) refuse(`${path}:${lineOf(text, match.index)} needs the version of ${match[1]} in a comment`);
   }
+  for (const command of NEEDED) if (!run.some((text) => command.test(text))) refuse(`.github/workflows never runs ${command.source.replace(/[\\^$]/g, "")} for a pull request in a way that can fail it`);
   return `${files.length} workflow(s) run on GitHub's own machines, with read access and pinned actions`;
 }

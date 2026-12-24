@@ -7,6 +7,8 @@ import { lineOf, refuse, repoFiles } from "./files.ts";
 /** A folder on somebody's computer, however it is written. `/home/user/` and `/Users/you/` say nothing about anyone. */
 const HOME = /(?:\/Users\/|\/home\/|[A-Z]:\\+Users\\+)(?!you\b|name\b|user\/project)[\w.<-]+|~\/(?:Developer|Documents|Desktop|Projects|Code|\.agents|\.claude(?!\/settings\.json)|\.codex(?!\/config\.toml))\b/;
 const SCRATCH = /\/(?:private\/)?(?:tmp|var\/folders)\/[\w.-]*(?:claude|scratch|session)[\w./-]*/i;
+const MAC_SCRATCH = /\/private\/(?:tmp|var)\/\w/;
+const NETWORK = /\b(?:10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})\b|\b[\w-]+\.local\b(?!\.\w)/;
 const DEPLOYMENT = /\b[\w-]+\.convex\.(?:site|cloud)\b/;
 
 /** Files that may hold one of these, each with its reason. */
@@ -42,6 +44,8 @@ export function checkPrivate(root: string): string {
     if (!allowed("home path") && path !== "tooling/checks/private.ts") {
       find(HOME, "contains a private path from somebody's computer");
       find(SCRATCH, "contains a private path to a scratch folder");
+      find(MAC_SCRATCH, "contains a private path to a scratch folder");
+      find(NETWORK, "names a machine in a private network");
     }
     find(DEPLOYMENT, "names a raw deployment host");
     find(/\[(?:TODO)\b/, "contains a placeholder that was never filled in");

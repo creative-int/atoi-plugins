@@ -22,7 +22,7 @@ const MOST_IN_ALL = 200_000;
 const LOGO_TODAY = { path: `${plugin.dir}/${plugin.logo.replace("./", "")}`, bytes: 1_357_656 };
 
 /** The Agent Skills format: https://agentskills.io/specification. */
-const SKILL_KEYS = new Set(["name", "description", "license", "compatibility", "metadata", "allowed-tools"]);
+const SKILL_KEYS = new Set(["name", "description", "license", "compatibility", "metadata"]);
 
 export function checkPackage(root: string): string {
   const folder = join(root, plugin.dir);
@@ -70,6 +70,7 @@ function checkFrontmatter(root: string, skill: string) {
   if (document.errors.length > 0) fail(`is not valid YAML: ${document.errors[0].message.split("\n")[0]}`);
   const data = document.toJS() as Record<string, unknown>;
   if (typeof data !== "object" || data === null) return fail("has no fields");
+  if ("allowed-tools" in data) fail("sets allowed-tools. This skill acts for a person, so every approval stays with them and their client");
   for (const key of Object.keys(data)) if (!SKILL_KEYS.has(key)) fail(`has the unknown field ${key}`);
   const { name, description, compatibility, license } = data;
   if (name !== skill || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(skill) || skill.length > 64) fail(`needs the name ${skill}, in at most 64 lower-case letters, digits and single hyphens`);

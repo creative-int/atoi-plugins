@@ -28,6 +28,9 @@ const RESULT_WORDS = new Set([
 /** npm packages that a command here may install or run. Each was checked on the public registry. */
 const PUBLIC_PACKAGES = new Set(["skills"]);
 
+/** The one command that installs the Atoi CLI from a script. Atoi's own site has to serve it. */
+const INSTALLER = "curl -fsSL https://atoi.app/install.sh | bash";
+
 /** Sentences that promised more than Atoi does, and were taken out. This knows those sentences and no other way to say them. */
 const RETIRED_PROMISES = [
   /same approval card/i,
@@ -85,7 +88,7 @@ function checkPage({ path, text }: Page, { tools, cli }: Known) {
   for (const match of text.matchAll(/\batoi_[a-z]+(?:_[a-z]+)*\b/g)) {
     if (!tools.has(match[0])) fail(match.index, `names ${match[0]}, which Atoi does not ship`);
   }
-  for (const match of text.matchAll(/`(atoi_[a-z_]+)`(?:'s|,)?\s+(?:with\s+)?`([^`]+)`/g)) {
+  for (const match of text.matchAll(/`(atoi_[a-z_]+)`(?:(?:'s|,)?\s+(?:with\s+)?|\s*\|\s*)`([^`]+)`/g)) {
     const tool = tools.get(match[1])!;
     if (match[2].startsWith("{") || tools.has(match[2])) continue;
     if (!actionsOf(tool).includes(match[2]) && !argumentsOf(tool).some(({ name }) => name === match[2])) {
@@ -108,6 +111,9 @@ function checkPage({ path, text }: Page, { tools, cli }: Known) {
   }
   for (const match of joined.matchAll(/\b(?:npm (?:install|i|add)|pnpm add|yarn (?:global )?add|bun add|npx|pnpm dlx|bunx) ((?:-[\w-]+ )*)(@?[\w./-]+)/g)) {
     if (!PUBLIC_PACKAGES.has(match[2])) fail(match.index, `shows an unproven npm route: nobody has checked that ${match[2]} is public`);
+  }
+  for (const match of joined.matchAll(/\b(?:curl|wget)\b[^\n`|]*\|\s*(?:sudo\s+)?\w*sh\b|\b\w*sh\b[^\n`]*(?:<|\$)\((?:curl|wget)\b[^\n`]*/g)) {
+    if (match[0] !== INSTALLER) fail(match.index, `runs a script from the web that is not Atoi's installer: ${match[0]}`);
   }
   for (const promise of RETIRED_PROMISES) {
     const match = promise.exec(text.replace(/\n/g, " "));

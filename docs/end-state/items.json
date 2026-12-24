@@ -2004,7 +2004,7 @@
           "statement": "Each listed secret shape is removed, and each listed harmless text is left alone",
           "proof": "unit",
           "check": "node --test tooling/scrub.test.ts",
-          "expect": "exit 0; more tests than the 123 on main",
+          "expect": "exit 0; one test for each shape and one for the harmless texts",
           "counterexample": "tooling/scrub.ts at e063947"
         },
         {
