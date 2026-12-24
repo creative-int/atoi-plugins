@@ -191,7 +191,7 @@
           "id": "A1",
           "statement": "No document or config here tells anyone to install the CLI from npm",
           "proof": "static",
-          "check": "! grep -rn 'install -g @creative-int/atoi-cli' README.md atoi.config.ts tooling plugins",
+          "check": "! grep -rn --exclude='*.test.ts' 'install -g @creative-int/atoi-cli' README.md atoi.config.ts tooling plugins",
           "expect": "exit 0, no line printed"
         },
         {
@@ -1335,7 +1335,7 @@
           "id": "A2",
           "statement": "For each tool action that Atoi refuses without a given field, tools.md names the field",
           "proof": "static",
-          "check": "for w in 'start' 'snooze' 'draft-pr'; do grep -q \"$w.*requires\\|requires.*$w\" plugins/atoi/skills/atoi/references/tools.md || exit 1; done",
+          "check": "for w in '`start` needs `project_id`' '`snooze` needs `snoozed_until`' '`draft-pr` need `change_set_id`'; do grep -qF -- \"$w\" plugins/atoi/skills/atoi/references/tools.md || exit 1; done",
           "expect": "exit 0"
         },
         {

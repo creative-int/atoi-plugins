@@ -43,7 +43,7 @@ product-truth · README install block · built · swarm
 
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
-| A1 | No document or config here tells anyone to install the CLI from npm | static | `! grep -rn 'install -g @creative-int/atoi-cli' README.md atoi.config.ts tooling plugins` | exit 0, no line printed |  |
+| A1 | No document or config here tells anyone to install the CLI from npm | static | `! grep -rn --exclude='*.test.ts' 'install -g @creative-int/atoi-cli' README.md atoi.config.ts tooling plugins` | exit 0, no line printed |  |
 | A2 | The documented installer, run in an empty home from local copies of the script and the CLI, leaves a working atoi on PATH | e2e | `Run the installer with an empty HOME and npm prefix, then `atoi --version` and `atoi account status --json`` | installer exits 0, a version is printed, status is `disconnected` |  |
 | A3 | verify fails when an unproven npm install route is added to the README or config | unit | `node --test --test-reporter=spec --test-name-pattern="unproven npm route" tooling/guards.test.ts \| grep "✔ .*unproven npm route"` | exit 0, one test run |  |
 | A4 | The command works from the live site on a clean account | live | `On a machine that can reach atoi.app, in a new user account: curl -fsSL https://atoi.app/install.sh \| bash && atoi --version` | exit 0 and a version of 0.3.4 or newer |  |
@@ -466,7 +466,7 @@ documentation · plugins/atoi/skills/atoi/references/tools.md · built · swarm 
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
 | A1 | Every argument name in the reference, nested ones included, appears in tools.md | unit | `node --test --test-reporter=spec --test-name-pattern="nested argument" tooling/reference.test.ts \| grep "✔ .*nested argument"` | exit 0, one test run |  |
-| A2 | For each tool action that Atoi refuses without a given field, tools.md names the field | static | `for w in 'start' 'snooze' 'draft-pr'; do grep -q "$w.*requires\\|requires.*$w" plugins/atoi/skills/atoi/references/tools.md \|\| exit 1; done` | exit 0 |  |
+| A2 | For each tool action that Atoi refuses without a given field, tools.md names the field | static | `for w in '`start` needs `project_id`' '`snooze` needs `snoozed_until`' '`draft-pr` need `change_set_id`'; do grep -qF -- "$w" plugins/atoi/skills/atoi/references/tools.md \|\| exit 1; done` | exit 0 |  |
 | A3 | The first lines carry no internal path or commit | static | `! head -8 plugins/atoi/skills/atoi/references/tools.md \| grep -E 'apps/\|SOURCE.json\|commit'` | exit 0 |  |
 
 ### ATOIP-023 The skill explains long calls, retries, cost and time zones
