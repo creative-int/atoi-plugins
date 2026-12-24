@@ -1,0 +1,3 @@
+# The Atoi CLI checks the released files by content hash, so every checkout keeps the same bytes.
+* text=auto eol=lf
+*.png binary
