@@ -37,7 +37,7 @@ atoi account status --json
 | --- | --- |
 | `atoi: command not found` | The CLI is not installed. Point the person to the install steps in the [plugin's README](https://github.com/creative-int/atoi-plugins#install). Do not install it unasked |
 | `data.status` is `disconnected` | Ask the person to run `atoi account login`, then to restart this client |
-| `data.status` is `invalid` | Atoi refused the login or could not be reached. Check the network, then sign in again as above |
+| `data.status` is `invalid` | Atoi refused the login, or could not be reached. Many clients run shell commands in a sandbox without network, Codex among them, and there a good login looks like this. Run the command again with network access, and ask for a new sign-in only if the answer stays the same. If an `atoi_*` tool answers, the login is good |
 | `data.status` is `connected`, but the tools are missing | Ask the person to restart this client. The bridge reads the login only when it starts |
 | `data.status` is `connected`, but calls fail | Run `atoi mcp status --probe --json` and report the error it gives |
 
@@ -135,14 +135,16 @@ Start with `atoi_inbox` `list`, `atoi_search`, `atoi_threads` `get` or
 2. `get` it before you write. A `send` ends a reply that is still running and
    withdraws a question that still waits for the person.
 3. `send` with a `prompt` and a `delivery_id` that you keep. The call returns when
-   the reply has ended, which can take minutes. If your client gives up first,
-   call again with the same `delivery_id`. Atoi does not post the message twice,
-   and answers `in_progress` while the reply is running.
+   the reply has ended, which can take minutes. Clients and the bridge give up
+   after a while, with a timeout or "Atoi MCP transport failed", and the reply
+   goes on. Then call again with the same `delivery_id`, never with a new one, or
+   read the Thread. Atoi does not post the message twice, and answers
+   `in_progress` while the reply is running.
 4. Read the receipt's `status`. After `completed`, read the answer with `get`.
    After `failed`, report the reason. If the receipt names a message, that
    message is already in the Thread, so use `retry` and do not send it again.
-5. `steer` ends the running reply and starts again from your words. A reply
-   cannot be stopped in any other way.
+5. `steer` ends the running reply and starts again from your words. No tool only
+   stops a reply.
 
 `get` also returns what the Thread is waiting for, in two lists:
 
@@ -196,6 +198,11 @@ one.
 
 - A request to review is not a request to apply. Show the change set's id,
   fingerprint, files and blockers, and the Task's checks. Then wait for a choice.
+- `changes` returns the full text of every file, and clients cut long results: the
+  middle is missing, or you get a short preview and the name of a saved file. Read
+  the rest from that file, or run `atoi task changes <task-id> --json` into a file.
+  Say how many files the change set has, and never offer one that you have not read
+  whole.
 - `apply` and `draft-pr` take the `change_set_id`, the `change_set_fingerprint`,
   `confirmation: true` and an `idempotency_key`. Use the keys the terminal uses:
   `apply:<fingerprint>` and `draft-pr:<fingerprint>`.

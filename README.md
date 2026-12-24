@@ -25,12 +25,15 @@ your Inbox and more. It also adds a skill that teaches your agent how to use the
   under your name.
 - **Your client's tool approval is your lock.** The skill tells the agent to ask
   before it sends, spends or changes something, but nothing outside your client
-  makes it ask. Keep approval on for `atoi_*` tools that change things.
+  makes it ask. Most `atoi_*` tools both read and change things, and allowing a tool
+  allows all it can do. [Let your agent read without asking](docs/permissions.md)
+  shows how to keep the two apart.
 - **Some approvals stay with you.** When Atoi's own agent asks to spend, send,
   delete, publish, force push or merge, only you can approve it, in Atoi.
 - **It can cost credit.** Tasks, messages to a Thread and automations use your Atoi
   credit. Ask your agent for `atoi_usage` to see how much.
-- **You can end it at any time.** `atoi account logout` takes the access away.
+- **You can end it.** `atoi account logout` takes the access away. It needs a
+  connection to Atoi, so check that it reports success.
 
 ## Install
 
@@ -38,7 +41,9 @@ your Inbox and more. It also adds a skill that teaches your agent how to use the
 
 ### 1. Install the Atoi CLI and sign in
 
-The plugin reaches Atoi through the Atoi CLI on your computer. The CLI needs macOS or Linux, Node 22 or newer, and npm, pnpm or bun.
+The plugin reaches Atoi through the Atoi CLI on your computer.
+
+The CLI needs macOS or Linux, Node 22 or newer, and npm, pnpm or bun.
 
 ```sh
 curl -fsSL https://atoi.app/install.sh | bash
@@ -111,7 +116,7 @@ Plugins from this repository do not update themselves. Update now and then, and 
 
 Start a new session after each of these. In Cursor, run `git pull` in the clone to update. To update the CLI, run its installer again.
 
-To take away an agent's access to Atoi, run `atoi account logout`. It signs this computer's CLI out, and every client that uses the plugin loses access at once.
+To take away an agent's access to Atoi, run `atoi account logout`. It signs this computer's CLI out, and every client that uses the plugin loses access. If it reports an error, for example because Atoi cannot be reached, you are still signed in: run it again.
 
 ### If something does not work
 
@@ -121,6 +126,8 @@ To take away an agent's access to Atoi, run `atoi account logout`. It signs this
 | The `atoi` server fails or closes its connection | You are probably signed out. Run `atoi account login`, then restart the client |
 | `Atoi operator login required` | Run `atoi account login`, then restart the client |
 | The tools are there but every call fails | Run `atoi mcp status --probe`. It names the part that fails |
+| `MCP tool call cancelled: interactive approval is unavailable` in `codex exec` | Codex asks before each Atoi tool, and nobody is there to answer. [Allow the tools it needs](docs/permissions.md#codex) |
+| The plugin or marketplace is called `abbie` | That is this plugin's old name. Run `claude plugin marketplace remove abbie`, then do step 2 |
 | The agent cannot approve something in Atoi | Some approvals can only be given in Atoi. Open Atoi and approve it there |
 | An update says you are current, but the version is old | Run `claude plugin marketplace update atoi` first. Claude Code does not look again within 30 seconds |
 

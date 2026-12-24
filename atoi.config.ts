@@ -30,6 +30,11 @@ export type AtoiPluginsConfig = {
     defaultPrompt: string[];
   };
   mcp: {
+    /**
+     * `local` starts the Atoi CLI's bridge on the person's computer. `hosted` connects to
+     * `door.resource`, and verify refuses it without a recent proof of that address.
+     */
+    transport: "local" | "hosted";
     server: string;
     command: string;
     args: string[];
@@ -42,6 +47,7 @@ export type AtoiPluginsConfig = {
     /** At most 100 characters, a limit of the MCP registry schema. */
     description: string;
   };
+  /** The hosted address of Atoi's tools. */
   door: {
     resource: string;
     scope: string;
@@ -98,6 +104,7 @@ export const atoiConfig: AtoiPluginsConfig = {
     ],
   },
   mcp: {
+    transport: "local",
     server: "atoi",
     command: "atoi",
     args: ["mcp", "serve"],

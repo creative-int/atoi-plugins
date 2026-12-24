@@ -1,10 +1,49 @@
+/**
+ * Takes credentials out of a text before it is recorded, and says whether a text holds one.
+ *
+ * It knows a credential in two ways: by the name of the field, header, option or form key
+ * that carries it, and by the shape that Atoi and the vendors below give their tokens. It
+ * cannot know a bare password in a sentence, or a token of a shape it has never seen. So
+ * a receipt is still read by a person before it is committed.
+ */
 const REDACTED = "<redacted>";
-const sensitiveField = /^(?:authorization|cookie|set-cookie|code|code[_-]verifier|refresh[_-]token|access[_-]token)$/i;
-const sensitiveHeader = /^(?:authorization|cookie|set-cookie)$/i;
-const token = /atoi_(service|host|oauth|refresh|code)_[a-z0-9._~+-]+/gi;
 
-function protectedValue(value: unknown) {
-  return value === null || value === "" || (typeof value === "string" && /^(?:Bearer\s+)?(?:atoi_(?:service|host|oauth|refresh|code)_)?<redacted>$/i.test(value.trim()));
+const HEADERS = "(?:proxy-)?authorization|(?:set-)?cookie|x-api-key";
+const FIELDS = "(?:code|pkce)[_-]?verifier|(?:refresh|access|id|session|auth|bearer|service)[_-]?token|(?:device|user|auth|authorization)[_-]?code|client[_-]?(?:secret|assertion)|(?:api|private|secret)[_-]?key|passphrase";
+/** Common words in source code, so an assignment with spaces around the sign is no credential. As a key they count. */
+const COMMON_FIELDS = "code|token|secret|password|passwd";
+const sensitiveField = new RegExp(`^(?:${HEADERS}|${FIELDS}|${COMMON_FIELDS})$`, "i");
+const sensitiveHeader = new RegExp(`^(?:${HEADERS})$`, "i");
+const headerLine = new RegExp(`\\b(${HEADERS})([ \\t]*:[ \\t]*)([^\\r\\n]*)`, "gi");
+/** Also finds a JSON field when an odd quote earlier in the text hides it from the JSON reader. */
+const assignment = new RegExp(
+  `((?:\\b(?:${HEADERS}|${FIELDS})\\s*=|\\b(?:${COMMON_FIELDS})=|["'](?:${HEADERS}|${FIELDS}|${COMMON_FIELDS})["']\\s*:)\\s*)("(?:\\\\[\\s\\S]|[^"\\\\])*(?:"|$)|'(?:\\\\[\\s\\S]|[^'\\\\])*(?:'|$)|[^\\s&,;}\\]<>"']+)`,
+  "gi",
+);
+
+/** Each pattern finds a token by its shape. What the replacement keeps says whose it was. */
+const SHAPES: [RegExp, string][] = [
+  [/atoi_(service|host|oauth|refresh|code)_[a-z0-9._~+-]+/gi, "atoi_$1_<redacted>"],
+  [/\batoi_([a-z]+)_(?=[\w.~+-]*\d)[\w.~+-]{16,}/gi, "atoi_$1_<redacted>"],
+  [/\b(gh[pousr]_|github_pat_)\w{20,}/g, "$1<redacted>"],
+  [/\b(sk-|[rs]k_(?:live|test)_|whsec_)[\w-]{16,}/g, "$1<redacted>"],
+  [/\b(xox[a-z]-|xapp-)[\w-]{10,}/g, "$1<redacted>"],
+  [/\b(AKIA|ASIA)[0-9A-Z]{16}\b/g, "$1<redacted>"],
+  [/\b(AIza|ya29\.)[\w-]{20,}/g, "$1<redacted>"],
+  [/\b(npm_)[A-Za-z0-9]{30,}/g, "$1<redacted>"],
+  [/\beyJ[\w-]{8,}\.[\w-]{8,}(?:\.[\w-]*)?/g, "<redacted>"],
+  [/(-----BEGIN [A-Z ]*PRIVATE KEY-----)[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)/g, "$1<redacted>$2"],
+  [/\b([a-z][a-z0-9+.-]*:\/\/[^\s/:@"'<>]*:)[^\s/@"'<>]+@/gi, "$1<redacted>@"],
+  [/\b(Bearer\s+)(?=[\w.~+/-]*\d)[\w.~+/-]{16,}=*(?![\w."=])/gi, "$1<redacted>"],
+];
+
+/** An error's `code` is evidence: a number such as -32000, or words such as invalid_grant. */
+const isErrorCode = (value: unknown) =>
+  (typeof value === "number" && Math.abs(value) < 100_000) || (typeof value === "string" && /^(?:-?\d{1,5}|[a-z]+(?:_[a-z]+)+)$/.test(value));
+
+function protectedValue(value: unknown, field = "") {
+  if (field.toLowerCase() === "code" && isErrorCode(value)) return true;
+  return value === null || value === "" || (typeof value === "string" && /^(?:Bearer\s+)?(?:[A-Za-z_.0-9-]{1,24})?<redacted>$/i.test(value.trim()));
 }
 
 function scrubValue(value: unknown, scrubText: (text: string) => string): unknown {
@@ -23,16 +62,16 @@ function scrubValue(value: unknown, scrubText: (text: string) => string): unknow
   if (value && typeof value === "object") {
     return Object.fromEntries(Object.entries(value).map(([key, item]) => [
       scrubText(key),
-      sensitiveField.test(key) && !protectedValue(item) ? REDACTED : scrubValue(item, scrubText),
+      sensitiveField.test(key) && !protectedValue(item, key) ? REDACTED : scrubValue(item, scrubText),
     ]));
   }
   return value;
 }
 
-function redactLiteral(literal: string) {
+function redactLiteral(literal: string, field: string) {
   let value: unknown = literal;
   try { value = JSON.parse(literal); } catch {}
-  if (protectedValue(value)) return literal;
+  if (protectedValue(value, field)) return literal;
   return literal.startsWith('"') ? JSON.stringify(REDACTED) : literal.startsWith("'") ? `'${REDACTED}'` : REDACTED;
 }
 
@@ -77,7 +116,7 @@ function scrubJsonStrings(text: string, depth: number): string {
       const literal = text.slice(start, end);
       let field: unknown = literal;
       try { field = JSON.parse(literal); } catch {}
-      output += text.slice(cursor, start) + (protectedValue(field) ? literal : JSON.stringify(REDACTED));
+      output += text.slice(cursor, start) + (protectedValue(field, value) ? literal : JSON.stringify(REDACTED));
       cursor = end;
     } else {
       if (separator) {
@@ -110,8 +149,8 @@ function scrubText(text: string, depth: number): string {
     return JSON.stringify(value) === JSON.stringify(safe) ? text : JSON.stringify(safe);
   } catch {}
 
-  return scrubJsonStrings(text, depth)
-    .replace(/\b(authorization|cookie|set-cookie)([ \t]*:[ \t]*)([^\r\n]*)/gi, (match, key: string, separator: string, value: string) =>
+  const named = scrubJsonStrings(text, depth)
+    .replace(headerLine, (match, key: string, separator: string, value: string) =>
       protectedValue(value) ? match : `${key}${separator}${REDACTED}`,
     )
     .replace(/(^|[?&#;\s"'`])([\w%+-]+)=([^&\s"'`<>#]*)/g, (match, boundary: string, key: string, value: string) => {
@@ -119,7 +158,7 @@ function scrubText(text: string, depth: number): string {
       try { field = decodeURIComponent(key.replaceAll("+", " ")); } catch { return match; }
       if (sensitiveField.test(field)) {
         try {
-          if (protectedValue(decodeURIComponent(value.replaceAll("+", " ")))) return match;
+          if (protectedValue(decodeURIComponent(value.replaceAll("+", " ")), field)) return match;
         } catch {}
         return `${boundary}${key}=${encodeURIComponent(REDACTED)}`;
       }
@@ -131,13 +170,14 @@ function scrubText(text: string, depth: number): string {
       } catch {}
       return match;
     })
-    .replace(/((?:\b(?:authorization|cookie|set-cookie|code|code[_-]verifier|refresh[_-]token|access[_-]token)\s*=|'(?:authorization|cookie|set-cookie|code|code[_-]verifier|refresh[_-]token|access[_-]token)'\s*:)\s*)("(?:\\[\s\S]|[^"\\])*(?:"|$)|'(?:\\[\s\S]|[^'\\])*(?:'|$)|[^\s&,;}\]<>"']+)/gi, (match, key: string, value: string) => {
+    .replace(assignment, (match, key: string, value: string) => {
+      const field = key.replace(/[\s=:"']/g, "");
       try {
-        if (protectedValue(decodeURIComponent(value))) return match;
+        if (protectedValue(decodeURIComponent(value), field)) return match;
       } catch {}
-      return `${key}${redactLiteral(value)}`;
-    })
-    .replace(token, "atoi_$1_<redacted>");
+      return `${key}${redactLiteral(value, field)}`;
+    });
+  return SHAPES.reduce((safe, [shape, replacement]) => safe.replace(shape, replacement), named);
 }
 
 export function scrubCredentials(text: string): string {

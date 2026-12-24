@@ -9,6 +9,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { createContext, runInContext } from "node:vm";
 import ts from "typescript";
 
+import { checkPrivate } from "./checks/private.ts";
+import { withCopy, type Copy } from "./plant.ts";
+import { containsCredentials, scrubCredentials } from "./scrub.ts";
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const runDir = join(root, ".artifacts/synthetic-proof");
 const require = createRequire(import.meta.url);
@@ -53,17 +57,11 @@ const fixtures: Fixture[] = [
   { label: "long verifier", text: JSON.stringify({ code_verifier: `synthetic-long-verifier-${"v".repeat(5_000)}`, trace: marker }), secrets: ["synthetic-long-verifier"] },
 ];
 
-async function execute(script: string, fixture: Fixture, scanPath?: string) {
+async function execute(script: string, fixture: Fixture) {
   const writes = new Map<string, string>();
   const output: string[] = [];
-  const overlay = new Map<string, string>();
-  if (scanPath) {
-    const target = join(root, scanPath);
-    const current = fs.existsSync(target) ? readFileSync(target, "utf8") : "";
-    overlay.set(target, target.endsWith(".json") ? JSON.stringify({ ...JSON.parse(current), diagnostic: fixture.text }) : `${current}\n${fixture.text}\n`);
-  }
   const canonical = (path: fs.PathLike) => String(path).replace(join(runDir, "claude-clone"), root);
-  const lookup = (path: fs.PathLike) => writes.get(String(path)) ?? overlay.get(canonical(path));
+  const lookup = (path: fs.PathLike) => writes.get(String(path));
   const files = {
     ...fs,
     mkdirSync: () => undefined,
@@ -76,7 +74,7 @@ async function execute(script: string, fixture: Fixture, scanPath?: string) {
     existsSync: (path: fs.PathLike) => lookup(path) !== undefined || String(path).startsWith(runDir) || fs.existsSync(canonical(path)),
     readdirSync: (path: fs.PathLike) => [...new Set([
       ...fs.readdirSync(canonical(path)),
-      ...[...writes.keys(), ...overlay.keys()].filter((file) => dirname(file) === String(path)).map((file) => relative(String(path), file)),
+      ...[...writes.keys()].filter((file) => dirname(file) === String(path)).map((file) => relative(String(path), file)),
     ])],
     lstatSync: (path: fs.PathLike, options?: { throwIfNoEntry?: boolean }) => lookup(path) === undefined
       ? fs.lstatSync(canonical(path), options as { throwIfNoEntry: false })
@@ -178,11 +176,29 @@ for (const fixture of fixtures) {
       }
     });
   }
-  test(`shipped-file scan rejects ${fixture.label}`, async () => {
-    const result = await execute("tooling/smoke.ts", fixture, "plugins/atoi/assets/synthetic-proof.txt");
-    assert.equal(result.error !== undefined, true, "the shipped-file scan must refuse credential material");
-    assert.equal(String(result.error).includes("plugins/atoi/assets/synthetic-proof.txt"), true, "the injected file triggers the refusal");
-    for (const secret of fixture.secrets) assert.equal(String(result.error).includes(secret), false, "failure diagnostics withhold the credential");
+}
+
+/** Puts a text into one file of a copy and returns what the scan of the repository says about it. */
+function scanWith(copy: Copy, path: string, text: string): string {
+  const before = fs.existsSync(join(copy.root, path)) ? copy.read(path) : undefined;
+  try {
+    if (path.endsWith(".json")) copy.write(path, JSON.stringify({ ...JSON.parse(copy.read(path)), diagnostic: text }));
+    else copy.write(path, `${before ?? ""}\n${text}\n`);
+    return checkPrivate(copy.root);
+  } catch (error) {
+    return (error as Error).message;
+  } finally {
+    if (before === undefined) copy.remove(path);
+    else copy.write(path, before);
+  }
+}
+
+test("the scan of the repository", (t) => withCopy(async (copy) => {
+for (const fixture of fixtures) {
+  await t.test(`shipped-file scan rejects ${fixture.label}`, () => {
+    const verdict = scanWith(copy, "plugins/atoi/assets/synthetic-proof.txt", fixture.text);
+    assert.match(verdict, /^plugins\/atoi\/assets\/synthetic-proof\.txt contains a credential/m, "the injected file triggers the refusal");
+    for (const secret of fixture.secrets) assert.equal(verdict.includes(secret), false, "failure diagnostics withhold the credential");
   });
 }
 
@@ -194,14 +210,20 @@ for (const path of [
   "server.json",
   "docs/proofs/install/2026-09-16T18-43-26-451Z-0ccfa4a99bbe.json",
   "docs/proofs/door/2026-09-16T20-55-58-518Z.json",
+  "AGENTS.md",
+  "tooling/generate.ts",
+  ".github/workflows/verify.yml",
 ]) {
-  test(`credential scan covers ${path}`, async () => {
+  await t.test(`credential scan covers ${path}`, () => {
     const fixture = fixtures.find((entry) => entry.label === "JSON access_token")!;
-    const result = await execute("tooling/smoke.ts", fixture, path);
-    assert.equal(result.error !== undefined, true, "all distributable files and proof receipts must be scanned");
-    assert.equal(String(result.error).includes(path), true, "the injected file triggers the refusal");
+    assert.match(scanWith(copy, path, fixture.text), new RegExp(`^${path.replaceAll(".", "\\.")} contains a credential`, "m"), "the injected file triggers the refusal");
   });
 }
+
+await t.test("the shipped-file scan accepts the unmodified repository", () => {
+  assert.match(checkPrivate(copy.root), /files hold no private path/);
+});
+}));
 
 test("door redirect credentials are removed while all discovery claims remain observable", async () => {
   const result = await execute("tooling/door-proof.ts", { label: "public evidence", text: marker, secrets: [] });
@@ -214,7 +236,42 @@ test("door redirect credentials are removed while all discovery claims remain ob
   assert.equal(text.includes("invalid_grant"), true);
 });
 
-test("the shipped-file scan accepts the unmodified package", async () => {
-  const result = await execute("tooling/smoke.ts", { label: "public evidence", text: marker, secrets: [] });
-  assert.equal(result.error === undefined, true, "safe files remain eligible to ship");
+const long = "aB3".repeat(12);
+const shapes: Record<string, string> = {
+  "an Atoi token of a kind nobody listed": `atoi_widget_${long}`,
+  "a GitHub token": `ghp_${long}`,
+  "a fine-grained GitHub token": `github_pat_${long}`,
+  "a model provider's key": `sk-proj-${long}`,
+  "a payment key": `sk_live_${long}`,
+  "a Slack token": `xoxb-1234567890-${long}`,
+  "a cloud access key": `AKIA${"A1B2".repeat(4)}`,
+  "a Google key": `AIza${long}`,
+  "an npm token": `npm_${long}`,
+  "a JSON Web Token": `eyJhbGciOiJI.eyJzdWIiOiIx.${long}`,
+  "a private key": `-----BEGIN PRIVATE KEY-----\n${long}\n-----END PRIVATE KEY-----`,
+  "a password in an address": `postgres://reader:${long}@db.invalid/x`,
+  "a bearer token in a sentence": `it sent Bearer ${long}`,
+};
+for (const field of ["clientSecret", "client_assertion", "id_token", "deviceCode", "apiKey", "password", "token", "private_key"]) {
+  shapes[`the JSON field ${field}`] = JSON.stringify({ [field]: long });
+}
+for (const [label, text] of Object.entries(shapes)) {
+  test(`${label} is removed, and what is left is safe to record`, () => {
+    const safe = scrubCredentials(`${marker} ${text}`);
+    assert.equal(safe.includes(long.slice(0, 20)) || safe.includes("A1B2A1B2"), false);
+    assert.equal(safe.includes(marker), true);
+    assert.equal(containsCredentials(safe), false);
+  });
+}
+
+test("evidence that is no credential survives", () => {
+  for (const text of [
+    '{"error":{"code":-32000,"message":"Atoi operator login required"}}',
+    '{"error":"invalid_grant","code":"invalid_request"}',
+    'Bearer resource_metadata="https://door.invalid/.well-known/oauth-protected-resource/api/mcp1", scope="operator"',
+    "atoi_projects atoi_workspace atoi_automations",
+    "token_endpoint https://door.invalid/api/oauth/token",
+    "sha256 628e7cc6f7eba8730fadba67409404add13f42bbd97509c3172376724e6d3f45",
+    "the process ended with exit code=1",
+  ]) assert.equal(scrubCredentials(text), text);
 });

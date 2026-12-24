@@ -65,7 +65,13 @@ export const actionsOf = (tool: ReferenceTool): string[] =>
   tool.arguments.find((argument) => argument.name === "action")?.enum ?? [];
 
 /** What this repository adds to the reference: a plain sentence for the README and rules the reference leaves out. */
-export type ToolNotes = { plain: string; rules: string[] };
+export type ToolNotes = {
+  plain: string;
+  /** Actions that only read, and those that send, spend or change something. Every action is in one of them. */
+  reads: string[];
+  writes: string[];
+  rules: string[];
+};
 
 export const NOTES_PATH = "tooling/reference/notes.json";
 
@@ -76,6 +82,10 @@ export function readNotes(root: string, reference: Reference): Record<string, To
   for (const name of new Set([...names, ...Object.keys(notes)])) {
     if (!notes[name]) throw new Error(`${NOTES_PATH} says nothing about ${name}. Add its entry.`);
     if (!names.includes(name)) throw new Error(`${NOTES_PATH} describes ${name}, which the reference does not have. Remove its entry.`);
+    const actions = actionsOf(reference.tools.find((tool) => tool.name === name)!);
+    const marked = [...notes[name].reads, ...notes[name].writes];
+    const odd = [...actions, ...marked].find((action) => !actions.includes(action) || marked.filter((mark) => mark === action).length !== 1);
+    if (odd) throw new Error(`${NOTES_PATH} must have ${odd} of ${name} once, under reads or under writes, and only actions that the reference has.`);
   }
   return notes;
 }

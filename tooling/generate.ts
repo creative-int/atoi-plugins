@@ -14,7 +14,7 @@ const { reference, source: referenceSource } = readReference(root);
 const notes = readNotes(root, reference);
 const skillDir = `${atoiConfig.plugin.dir}/skills/atoi`;
 const check = process.argv.includes("--check");
-const { marketplace, plugin, claudeCode, codex, mcp, cli, registry } = atoiConfig;
+const { marketplace, plugin, claudeCode, codex, mcp, cli, registry, door } = atoiConfig;
 const source = `./${plugin.dir}`;
 const repositorySlug = plugin.repository.replace("https://github.com/", "");
 const repositoryName = repositorySlug.split("/")[1];
@@ -57,11 +57,10 @@ const portableManifest = {
 const portableMcp = {
   $schema: AGENT_PLUGINS_MCP_SCHEMA,
   mcpServers: {
-    [mcp.server]: {
-      type: "stdio",
-      command: mcp.command,
-      args: mcp.args,
-    },
+    [mcp.server]:
+      mcp.transport === "local"
+        ? { type: "stdio", command: mcp.command, args: mcp.args }
+        : { type: "streamable-http", url: door.resource },
   },
 };
 
@@ -200,6 +199,59 @@ function readmeTools() {
   ].join("\n");
 }
 
+/** Rules that let an agent read in Atoi without asking and make it ask for the rest. */
+function permissionsPage() {
+  const tool = (name: string) => `mcp__plugin_${plugin.name}_${mcp.server}__${name}`;
+  const ask = reference.tools.flatMap(({ name }) => notes[name].writes.map((action) => `${tool(name)}(action:${action})`));
+  const readOnly = reference.tools.filter(({ name }) => notes[name].writes.length === 0).map(({ name }) => name);
+  return `${[
+    "# Let your agent read without asking",
+    "",
+    "Most Atoi tools do several things behind one name. `atoi_tasks` follows a Task, and it also applies its changes. If you tell your client to always allow a tool, you allow everything it does. These rules let your agent read in Atoi freely and still ask you before it sends, spends or changes something.",
+    "",
+    "They cover the tools of the Atoi plugin only. An agent that may run shell commands can also use the `atoi` command, which these rules do not see.",
+    "",
+    "## Claude Code",
+    "",
+    "Check `claude --version` first: these rules need 2.1.352 or newer. An older version may not understand the `ask` rules, and then it would allow everything. Add this to `~/.claude/settings.json`, or to `.claude/settings.json` in one project. An `ask` rule wins over an `allow` rule.",
+    "",
+    fence("json", JSON.stringify({ permissions: { allow: [tool("*")], ask } }, null, 2).split("\n")),
+    "",
+    "When you update the plugin, read this page again: a new action is allowed until it has its rule.",
+    "",
+    "## Codex",
+    "",
+    "Codex cannot tell the actions of a tool apart, so allow only the tools that never change anything. Add this to `~/.codex/config.toml`:",
+    "",
+    fence("toml", readOnly.flatMap((name, index) => [
+      ...(index > 0 ? [""] : []),
+      `[plugins."${plugin.name}@${marketplace.name}".mcp_servers.${mcp.server}.tools.${name}]`,
+      'approval_mode = "approve"',
+    ])),
+    "",
+    "`codex exec` runs with nobody there to answer, so it cancels every Atoi tool that is not allowed this way. Setting `default_tools_approval_mode` for the whole server would also allow everything that changes your account.",
+  ].join("\n")}\n`;
+}
+
+/** What somebody finds who opens the installed folder. It has no links into the repository, which is not there. */
+function pluginReadme() {
+  return [
+    `# ${plugin.displayName}`,
+    "",
+    plugin.description,
+    "",
+    "This folder is the plugin as your client installed it, in the Agent Plugins 1.0.0 format:",
+    "",
+    "- `plugin.json` describes the plugin.",
+    `- \`mcp.json\` tells your client how to reach Atoi's tools. It holds no credential.`,
+    "- `skills/atoi/` teaches your agent how to use them.",
+    "- `assets/` holds the logo.",
+    "",
+    `How to install, update and remove it, and what your agent can do in your name, is in the [README of the repository](${plugin.repository}#readme).`,
+    "",
+  ].join("\n");
+}
+
 const generatedFiles: Record<string, string> = {
   [`${plugin.dir}/plugin.json`]: json(portableManifest),
   [`${plugin.dir}/mcp.json`]: json(portableMcp),
@@ -208,6 +260,9 @@ const generatedFiles: Record<string, string> = {
   ".cursor-plugin/marketplace.json": json(cursorMarketplace),
   "server.json": json(serverManifest),
   [`${skillDir}/references/tools.md`]: toolsReference(),
+  "docs/permissions.md": permissionsPage(),
+  [`${plugin.dir}/README.md`]: pluginReadme(),
+  [`${plugin.dir}/LICENSE`]: readFileSync(join(root, "LICENSE"), "utf8"),
 };
 
 function fence(language: string, lines: string[]) {
@@ -223,7 +278,11 @@ function installBlock() {
   return [
     "### 1. Install the Atoi CLI and sign in",
     "",
-    "The plugin reaches Atoi through the Atoi CLI on your computer. The CLI needs macOS or Linux, Node 22 or newer, and npm, pnpm or bun.",
+    mcp.transport === "local"
+      ? "The plugin reaches Atoi through the Atoi CLI on your computer."
+      : `The plugin connects your client to \`${door.resource}\`, and your client signs you in. The skill also uses the Atoi CLI on your computer.`,
+    "",
+    "The CLI needs macOS or Linux, Node 22 or newer, and npm, pnpm or bun.",
     "",
     fence("sh", [cli.install, "atoi account login", "atoi mcp status --probe"]),
     "",
@@ -260,7 +319,9 @@ function installBlock() {
     fence("json", [
       "{",
       '  "mcpServers": {',
-      `    "${mcp.server}": { "command": "${mcp.command}", "args": [${mcp.args.map((arg) => JSON.stringify(arg)).join(", ")}] }`,
+      mcp.transport === "local"
+        ? `    "${mcp.server}": { "command": "${mcp.command}", "args": [${mcp.args.map((arg) => JSON.stringify(arg)).join(", ")}] }`
+        : `    "${mcp.server}": { "type": "http", "url": "${door.resource}" }`,
       "  }",
       "}",
     ]),
@@ -282,7 +343,7 @@ function manageBlock() {
     "",
     "Start a new session after each of these. In Cursor, run `git pull` in the clone to update. To update the CLI, run its installer again.",
     "",
-    "To take away an agent's access to Atoi, run `atoi account logout`. It signs this computer's CLI out, and every client that uses the plugin loses access at once.",
+    "To take away an agent's access to Atoi, run `atoi account logout`. It signs this computer's CLI out, and every client that uses the plugin loses access. If it reports an error, for example because Atoi cannot be reached, you are still signed in: run it again.",
     "",
     "### If something does not work",
     "",
@@ -292,6 +353,8 @@ function manageBlock() {
     "| The `atoi` server fails or closes its connection | You are probably signed out. Run `atoi account login`, then restart the client |",
     "| `Atoi operator login required` | Run `atoi account login`, then restart the client |",
     "| The tools are there but every call fails | Run `atoi mcp status --probe`. It names the part that fails |",
+    "| `MCP tool call cancelled: interactive approval is unavailable` in `codex exec` | Codex asks before each Atoi tool, and nobody is there to answer. [Allow the tools it needs](docs/permissions.md#codex) |",
+    "| The plugin or marketplace is called `abbie` | That is this plugin's old name. Run `claude plugin marketplace remove abbie`, then do step 2 |",
     "| The agent cannot approve something in Atoi | Some approvals can only be given in Atoi. Open Atoi and approve it there |",
     `| An update says you are current, but the version is old | Run \`claude plugin marketplace update ${marketplace.name}\` first. Claude Code does not look again within 30 seconds |`,
     "",

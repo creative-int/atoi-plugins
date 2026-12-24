@@ -23,13 +23,14 @@ Then run `pnpm generate`. Never edit what it writes:
 - `plugins/atoi/skills/atoi/references/tools.md`
 - `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`,
   `.cursor-plugin/marketplace.json`
+- `plugins/atoi/README.md`, `plugins/atoi/LICENSE`, `docs/permissions.md`
 - `server.json`, and the version in `package.json`
 - everything between `AUTO-GENERATED` markers in `README.md` and `SKILL.md`
 
 ## Layout
 
 - The plugin folder holds portable files only: `plugin.json`, `mcp.json`,
-  `skills/` and `assets/`. Codex's listing sits under `extensions.com.openai` in
+  `skills/`, `assets/`, a short README and the licence. Codex's listing sits under `extensions.com.openai` in
   `plugin.json`. A client would load any other folder it knows, such as `hooks/`,
   so `pnpm verify` refuses everything else.
 - Claude Code reads its metadata from the catalog and the server from `./mcp.json`,
@@ -79,16 +80,25 @@ People install from `main`, so a merge is a release.
 
 1. Get the product's generated MCP reference at a named commit and run
    `pnpm refresh:reference <file> --commit <sha>`. It says which tools differ.
-2. Read those tools in `tooling/reference/notes.json` and correct the rules.
+2. Read those tools in `tooling/reference/notes.json` and correct the rules. Mark
+   each new action as one that reads or one that writes.
 3. Run `pnpm generate` and `pnpm verify`, correct the skill, and raise the version.
+
+When the CLI has a new version, install it and run `pnpm refresh:cli <path to atoi>`.
+`pnpm verify` checks every `atoi` command in our pages against that record.
 
 ## The hosted address
 
-The plugin uses the local bridge, `atoi mcp serve`. The hosted address
+The plugin uses the local bridge, `atoi mcp serve`. `mcp.transport` in
+`atoi.config.ts` is the switch. The hosted address
 `https://atoi.app/api/mcp` passed its sign-in discovery proof on 2026-09-22, and no
 real client has been shown signing in. The owner decides when to switch. Before
 that, `pnpm verify` refuses a remote server without a recent proven receipt from
 `pnpm proof:door --record`.
+
+Before the switch, also try a reply that takes several minutes. Claude Code waits 60
+seconds for a hosted server's answer, and the Agent Plugins format has no field to
+raise that.
 
 ## Boundaries
 

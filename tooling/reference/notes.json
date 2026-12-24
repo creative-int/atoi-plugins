@@ -1,12 +1,34 @@
 {
   "atoi_projects": {
     "plain": "List, open, create, change, archive and restore Projects",
+    "reads": [
+      "list",
+      "get"
+    ],
+    "writes": [
+      "create",
+      "update",
+      "archive",
+      "restore"
+    ],
     "rules": [
       "Only `list` and `create` take `workspace_id`."
     ]
   },
   "atoi_workspace": {
     "plain": "List, create and rename Workspaces; show and set the repository a Project works on",
+    "reads": [
+      "list",
+      "show",
+      "status",
+      "changes"
+    ],
+    "writes": [
+      "create",
+      "update",
+      "bind",
+      "report"
+    ],
     "rules": [
       "`update` needs at least one of `name`, `description`, `emoji`, `color`, `icon` or `clear_mark`.",
       "`icon` needs a `color`.",
@@ -16,6 +38,18 @@
   },
   "atoi_tasks": {
     "plain": "Start a Task, follow it, stop it, and review, apply or publish the changes it made",
+    "reads": [
+      "list",
+      "get",
+      "changes"
+    ],
+    "writes": [
+      "start",
+      "cancel",
+      "continue",
+      "apply",
+      "draft-pr"
+    ],
     "rules": [
       "Every action except `list` and `start` needs `task_id`.",
       "`start` needs `project_id` and `prompt`.",
@@ -27,6 +61,25 @@
   },
   "atoi_threads": {
     "plain": "Read and write in the Thread of a Workspace, give or refuse approvals, and start a Task from there",
+    "reads": [
+      "list",
+      "get",
+      "resolve",
+      "timings"
+    ],
+    "writes": [
+      "send",
+      "reply",
+      "steer",
+      "attach",
+      "retry",
+      "react",
+      "approve",
+      "deny",
+      "launch",
+      "pin",
+      "unpin"
+    ],
     "rules": [
       "`request_id` names an approval from the `decisions` list. No action here answers a question from the `asks` list.",
       "`timings` needs `thread_id` or `workspace_id`.",
@@ -35,12 +88,25 @@
   },
   "atoi_search": {
     "plain": "Search Threads, messages, Projects, Tasks, files and results",
+    "reads": [],
+    "writes": [],
     "rules": [
       "`scope` is `account` for every Workspace, `workspace:<id>` for one, or a kind of record: `all`, `chats`, `messages`, `projects`, `tasks`, `attachments`, `outputs` or `links`. Any other word is read as a Workspace id and answers `not_found`."
     ]
   },
   "atoi_inbox": {
     "plain": "Read what is waiting for you, and answer, keep, dismiss or snooze it",
+    "reads": [
+      "list"
+    ],
+    "writes": [
+      "keep",
+      "edit",
+      "dismiss",
+      "approve",
+      "deny",
+      "snooze"
+    ],
     "rules": [
       "Every action except `list` needs `item_id`.",
       "`edit` needs `text`, and `snooze` needs `snoozed_until`.",
@@ -50,6 +116,14 @@
   },
   "atoi_ideas": {
     "plain": "Read the Ideas Atoi wrote for you, refresh them, answer one or dismiss one",
+    "reads": [
+      "list"
+    ],
+    "writes": [
+      "refresh",
+      "answer",
+      "dismiss"
+    ],
     "rules": [
       "`answer` needs `delivery_id` and `option_id`.",
       "`dismiss` needs `connection_id`."
@@ -57,16 +131,38 @@
   },
   "atoi_usage": {
     "plain": "Read what your use of Atoi cost, by day and by model",
+    "reads": [
+      "get"
+    ],
+    "writes": [],
     "rules": []
   },
   "atoi_plan": {
     "plain": "List plans, and archive or restore one",
+    "reads": [
+      "list"
+    ],
+    "writes": [
+      "archive",
+      "restore"
+    ],
     "rules": [
       "`archive` and `restore` need `plan_id`, and `workspace_id` when the plan is not in the Personal Workspace."
     ]
   },
   "atoi_automations": {
     "plain": "List, create, change, run and remove Automations",
+    "reads": [
+      "list",
+      "get"
+    ],
+    "writes": [
+      "create",
+      "update",
+      "toggle",
+      "trigger",
+      "remove"
+    ],
     "rules": [
       "Every action except `list` and `create` needs `automation_id`.",
       "`create` needs `name` and `prompt`. Without a `schedule` it runs only when you `trigger` it.",
@@ -79,18 +175,55 @@
   },
   "atoi_channels": {
     "plain": "List, connect, test and disconnect message channels such as Slack and Telegram",
+    "reads": [
+      "list",
+      "get"
+    ],
+    "writes": [
+      "authorize",
+      "revoke",
+      "test"
+    ],
     "rules": []
   },
   "atoi_skills": {
     "plain": "List Atoi's own skills, and turn one on or off or remove it",
+    "reads": [
+      "list",
+      "get"
+    ],
+    "writes": [
+      "enable",
+      "disable",
+      "remove"
+    ],
     "rules": []
   },
   "atoi_plugins": {
     "plain": "List Atoi's own plugins, and install one, turn it on or off or remove it",
+    "reads": [
+      "list",
+      "get"
+    ],
+    "writes": [
+      "install",
+      "enable",
+      "disable",
+      "remove"
+    ],
     "rules": []
   },
   "atoi_settings": {
     "plain": "Read and change settings, and connect or disconnect services such as GitHub",
+    "reads": [
+      "get"
+    ],
+    "writes": [
+      "set",
+      "unset",
+      "authorize",
+      "disconnect"
+    ],
     "rules": [
       "`get` without `client` answers for the terminal app only. Use `all` for every app.",
       "`disconnect` works for `github`, `slack`, `linear` and `google-workspace`."
@@ -98,6 +231,10 @@
   },
   "atoi_doctor": {
     "plain": "Check whether Atoi is ready to work for you",
+    "reads": [
+      "status"
+    ],
+    "writes": [],
     "rules": []
   }
 }
