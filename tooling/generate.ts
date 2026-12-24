@@ -314,6 +314,13 @@ const markedFiles: Record<string, Array<[string, string]>> = {
   [`${skillDir}/SKILL.md`]: [["TOOLS", toolsTable()]],
 };
 
+// package.json is written by hand except for its version, which must be the plugin's.
+const packageJson = readFileSync(join(root, "package.json"), "utf8");
+generatedFiles["package.json"] = packageJson.replace(
+  /^  "version": "[^"]*"/m,
+  () => `  "version": ${JSON.stringify(plugin.version)}`,
+);
+
 let stale = 0;
 for (const [relativePath, content] of Object.entries(generatedFiles)) {
   if (read(join(root, relativePath)) === content) continue;

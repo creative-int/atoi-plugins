@@ -105,9 +105,11 @@ for (const [name, server] of Object.entries(mcpConfig.mcpServers as Record<strin
   );
 }
 checks.push("a remote MCP entry requires the newest door receipt for its URL to be proven");
-assert.deepEqual(mcpConfig.mcpServers, {
-  [mcp.server]: { type: "stdio", command: mcp.command, args: mcp.args },
-});
+assert.deepEqual(
+  mcpConfig.mcpServers,
+  { [mcp.server]: { type: "stdio", command: "atoi", args: ["mcp", "serve"] } },
+  "the bridge must be `atoi mcp serve`, the one command the Atoi CLI answers MCP clients with",
+);
 checks.push("mcp.json declares only the credential-free stdio bridge `atoi mcp serve`");
 
 for (const legacy of [".claude-plugin", ".codex-plugin", ".cursor-plugin", ".mcp.json"]) {
