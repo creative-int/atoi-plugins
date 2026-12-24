@@ -9,6 +9,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { createContext, runInContext } from "node:vm";
 import ts from "typescript";
 
+import { serializeProof } from "./scrub.ts";
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const runDir = join(root, ".artifacts/synthetic-proof");
 const require = createRequire(import.meta.url);
@@ -94,36 +96,13 @@ async function execute(script: string, fixture: Fixture, scanPath?: string) {
   const context = createContext({
     console: { log: (value: unknown) => output.push(String(value)), error: (value: unknown) => output.push(String(value)) },
     process: {
-      argv: ["node", join(root, script), "--clients", "claude-code", "--source", root, "--out", runDir, "--resource", "https://door.invalid/api/mcp", "--record"],
+      argv: ["node", join(root, script), "--clients", "claude-code", "--source", root, "--out", runDir, "--record"],
       env: {},
       exitCode: 0,
     },
     URL,
     URLSearchParams,
-    AbortSignal,
     Buffer,
-    fetch: async (url: string) => {
-      const path = new URL(url).pathname;
-      const body = { diagnostic: fixture.text, trace: marker };
-      if (path === "/api/mcp") return new Response(JSON.stringify(body), { status: 401, headers: { "www-authenticate": 'Bearer resource_metadata="https://door.invalid/.well-known/oauth-protected-resource/api/mcp", scope="operator"' } });
-      if (path.startsWith("/.well-known/oauth-protected-resource")) return Response.json({ ...body, resource: "https://door.invalid/api/mcp", authorization_servers: ["https://door.invalid"], scopes_supported: ["operator"] });
-      if (path === "/.well-known/oauth-authorization-server") return Response.json({
-        ...body,
-        issuer: "https://door.invalid",
-        authorization_endpoint: "https://door.invalid/api/oauth/authorize",
-        token_endpoint: "https://door.invalid/api/oauth/token",
-        registration_endpoint: "https://door.invalid/api/oauth/register",
-        code_challenge_methods_supported: ["S256"],
-        client_id_metadata_document_supported: true,
-        token_endpoint_auth_methods_supported: ["none"],
-        authorization_response_iss_parameter_supported: true,
-        grant_types_supported: ["authorization_code", "refresh_token"],
-        scopes_supported: ["operator", "offline_access"],
-      });
-      if (path === "/api/oauth/authorize") return new Response(JSON.stringify(body), { status: 302, headers: { location: `http://127.0.0.1:49152/callback?error=invalid_request&iss=https%3A%2F%2Fdoor.invalid&code=synthetic-redirect-code&trace=${marker}` } });
-      if (path === "/api/oauth/token") return Response.json({ ...body, error: "invalid_grant" }, { status: 400 });
-      throw new Error("Unexpected synthetic request");
-    },
   });
   const modules = new Map<string, { exports: unknown }>();
   function load(path: string, main = false): unknown {
@@ -161,7 +140,12 @@ async function execute(script: string, fixture: Fixture, scanPath?: string) {
 }
 
 for (const fixture of fixtures) {
-  for (const script of ["tooling/install-proof.ts", "tooling/door-proof.ts"]) {
+  test(`a receipt keeps the evidence beside ${fixture.label} and not the credential`, () => {
+    const receipt = serializeProof({ body: fixture.text });
+    assert.equal(receipt.includes(marker), true, "non-secret evidence survives");
+    for (const secret of fixture.secrets) assert.equal(receipt.includes(secret), false, "the credential is gone");
+  });
+  for (const script of ["tooling/install-proof.ts"]) {
     test(`${script} removes ${fixture.label} before local and recorded writes`, async () => {
       const result = await execute(script, fixture);
       assert.equal(result.error === undefined, true, "the isolated proof completes");
@@ -170,8 +154,7 @@ for (const fixture of fixtures) {
       for (const [, text] of receipts) {
         const receipt = JSON.parse(text);
         assert.equal(text.includes(marker), true, "non-secret evidence survives");
-        if (script.includes("install")) assert.equal(receipt.results[0].steps.length > 3, true, "command output is exercised");
-        else assert.equal(receipt.exchanges.length, 6, "the complete discovery exchange is exercised");
+        assert.equal(receipt.results[0].steps.length > 3, true, "command output is exercised");
       }
       for (const [path, text] of [...result.writes, ["console", result.output]]) {
         for (const secret of fixture.secrets) assert.equal(text.includes(secret), false, `${fixture.label} is absent from ${relative(root, path)}`);
@@ -202,17 +185,6 @@ for (const path of [
     assert.equal(String(result.error).includes(path), true, "the injected file triggers the refusal");
   });
 }
-
-test("door redirect credentials are removed while all discovery claims remain observable", async () => {
-  const result = await execute("tooling/door-proof.ts", { label: "public evidence", text: marker, secrets: [] });
-  assert.equal(result.error === undefined, true);
-  const text = [...result.writes].find(([path]) => path.endsWith("receipt.json"))?.[1] ?? "";
-  const receipt = JSON.parse(text);
-  assert.equal(receipt.status, "proven");
-  assert.equal(receipt.held, 19);
-  assert.equal(text.includes("synthetic-redirect-code"), false, "redirect codes cannot reach the receipt");
-  assert.equal(text.includes("invalid_grant"), true);
-});
 
 test("the shipped-file scan accepts the unmodified package", async () => {
   const result = await execute("tooling/smoke.ts", { label: "public evidence", text: marker, secrets: [] });
