@@ -7,35 +7,14 @@ import {
   AGENT_PLUGINS_MCP_SCHEMA,
   AGENT_PLUGINS_PLUGIN_SCHEMA,
 } from "./agent-plugins.ts";
-
-type ReferenceArgument = {
-  name: string;
-  type: string;
-  required?: boolean;
-  enum?: string[];
-  description: string;
-};
-type ReferenceTool = {
-  name: string;
-  summary: string;
-  arguments: ReferenceArgument[];
-  notes?: string[];
-  example?: { call?: { arguments?: Record<string, unknown> } };
-  result?: string;
-};
-type Reference = { verifiedAt: string; tools: ReferenceTool[] };
-type Source = { path: string; lastChangedCommit: string; readAtCommit: string };
+import { actionsOf, readNotes, readReference, type ReferenceArgument } from "./reference.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const reference = JSON.parse(
-  readFileSync(join(root, "tooling/reference/mcp-reference.json"), "utf8"),
-) as Reference;
-const referenceSource = JSON.parse(
-  readFileSync(join(root, "tooling/reference/SOURCE.json"), "utf8"),
-) as Source;
+const { reference, source: referenceSource } = readReference(root);
+const notes = readNotes(root, reference);
 const skillDir = `${atoiConfig.plugin.dir}/skills/atoi`;
 const check = process.argv.includes("--check");
-const { marketplace, plugin, claudeCode, codex, mcp, cli } = atoiConfig;
+const { marketplace, plugin, claudeCode, codex, mcp, cli, registry } = atoiConfig;
 const source = `./${plugin.dir}`;
 const repositorySlug = plugin.repository.replace("https://github.com/", "");
 const repositoryName = repositorySlug.split("/")[1];
@@ -104,12 +83,6 @@ const claudeMarketplace = {
       keywords: plugin.keywords,
       category: claudeCode.category,
       mcpServers: "./mcp.json",
-      metadata: {
-        tools: reference.tools.map((tool) => ({
-          name: tool.name,
-          description: tool.summary,
-        })),
-      },
     },
   ],
 };
@@ -145,34 +118,46 @@ const cursorMarketplace = {
       repository: plugin.repository,
       license: plugin.license,
       keywords: plugin.keywords,
-      logo: `${plugin.dir}/assets/logo.png`,
+      logo: `${plugin.dir}/${plugin.logo.replace("./", "")}`,
     },
   ],
 };
 
 const serverManifest = {
   $schema:
-    "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
+    "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   name: `io.github.creative-int/${plugin.name}`,
-  description: plugin.description,
+  description: registry.description,
   version: plugin.version,
   websiteUrl: plugin.homepage,
   repository: { url: plugin.repository, source: "github" },
 };
 
-const actionsOf = (tool: ReferenceTool) =>
-  tool.arguments.find((argument) => argument.name === "action")?.enum ?? [];
 const cell = (text: string) => text.replaceAll("|", "\\|").replaceAll("\n", " ");
+const typeOf = (argument: ReferenceArgument) => argument.enum?.join(", ") ?? argument.type;
+/** The type column lists the allowed values, so the description need not repeat them. */
 const describe = (argument: ReferenceArgument) =>
-  argument.enum ? argument.description.replace(/ Allowed values: [^.]*\.$/, "") : argument.description;
+  argument.description.replace(` Allowed values: ${argument.enum?.join(", ")}.`, "");
+
+/** One row for each argument, with the fields of an object or of a list's items named after it. */
+function argumentRows(argument: ReferenceArgument, prefix = ""): string[] {
+  const name = `${prefix}${argument.name}`;
+  const inner = argument.items ? { fields: argument.items.fields, prefix: `${name}[].` } : { fields: argument.fields, prefix: `${name}.` };
+  return [
+    `| \`${name}\`${argument.required ? " (required)" : ""} | ${cell(typeOf(argument))} | ${cell(describe(argument))} |`,
+    ...(inner.fields ?? []).flatMap((field) => argumentRows(field, inner.prefix)),
+  ];
+}
 
 function toolsReference() {
   const lines = [
     "# Atoi MCP tools",
     "",
-    `Generated from Atoi's shipped MCP reference (\`${referenceSource.path}\` at product commit \`${referenceSource.lastChangedCommit.slice(0, 12)}\`, reference verified ${reference.verifiedAt}). Do not edit by hand; see \`tooling/reference/SOURCE.json\`.`,
+    `Generated from the tool reference Atoi ships, read on ${referenceSource.readAt}. If your client shows a tool differently, trust your client: it asked Atoi just now.`,
     "",
-    "Every tool takes JSON arguments and returns JSON as text content. A tool with an `action` argument runs one operation per call.",
+    "Every tool takes JSON arguments and returns JSON as text. A tool with an `action` argument runs one operation per call. Each entry ends with the rules that the arguments alone do not show.",
+    "",
+    ...reference.tools.map((tool) => `- [\`${tool.name}\`](#${tool.name}): ${notes[tool.name].plain}.`),
   ];
   for (const tool of reference.tools) {
     const actions = actionsOf(tool);
@@ -180,17 +165,13 @@ function toolsReference() {
     if (actions.length > 0) {
       lines.push("", `**Actions:** ${actions.map((action) => `\`${action}\``).join(", ")}`);
     }
-    const rows = tool.arguments.filter((argument) => argument.name !== "action");
+    const rows = tool.arguments.filter((argument) => argument.name !== "action").flatMap((argument) => argumentRows(argument));
     if (rows.length > 0) {
-      lines.push("", "| Argument | Type | Description |", "| --- | --- | --- |");
-      for (const argument of rows) {
-        const type = argument.enum ? argument.enum.join(", ") : argument.type;
-        const name = argument.required ? `\`${argument.name}\` (required)` : `\`${argument.name}\``;
-        lines.push(`| ${name} | ${cell(type)} | ${cell(describe(argument))} |`);
-      }
+      lines.push("", "| Argument | Type | Description |", "| --- | --- | --- |", ...rows);
     }
-    if (tool.notes?.length) {
-      lines.push("", ...tool.notes.map((note) => `- ${note}`));
+    const rules = [...(tool.notes ?? []), ...notes[tool.name].rules];
+    if (rules.length > 0) {
+      lines.push("", "**Rules**", "", ...rules.map((rule) => `- ${rule}`));
     }
     if (tool.example?.call?.arguments) {
       lines.push("", "Example:", "", "```json", JSON.stringify(tool.example.call.arguments), "```");
@@ -215,7 +196,7 @@ function readmeTools() {
   return [
     "| Tool | What it does |",
     "| --- | --- |",
-    ...reference.tools.map((tool) => `| \`${tool.name}\` | ${cell(tool.summary)} |`),
+    ...reference.tools.map((tool) => `| \`${tool.name}\` | ${notes[tool.name].plain} |`),
   ].join("\n");
 }
 
@@ -233,52 +214,88 @@ function fence(language: string, lines: string[]) {
   return ["```" + language, ...lines, "```"].join("\n");
 }
 
+const addAndInstall = {
+  claude: [`plugin marketplace add ${repositorySlug}`, `plugin install ${plugin.name}@${marketplace.name}`],
+  codex: [`plugin marketplace add ${repositorySlug}`, `plugin add ${plugin.name}@${marketplace.name}`],
+};
+
 function installBlock() {
   return [
-    "### 1. Connect the Atoi CLI once",
+    "### 1. Install the Atoi CLI and sign in",
     "",
-    "Every client reaches Atoi through the installed CLI, which keeps your operator token in the system keychain and forwards each call to Atoi's authenticated MCP endpoint. Nothing in this repository holds a credential.",
+    "The plugin reaches Atoi through the Atoi CLI on your computer. The CLI needs macOS or Linux, Node 22 or newer, and npm, pnpm or bun.",
     "",
-    fence("sh", [
-      cli.installCommand,
-      "atoi account login",
-      "atoi mcp status --probe",
-    ]),
+    fence("sh", [cli.install, "atoi account login", "atoi mcp status --probe"]),
     "",
-    `\`atoi account login\` opens browser device authorization for your operator identity. It is not \`atoi login\`, which pairs a Computer. \`atoi mcp status --probe\` then checks the whole path: your login, the endpoint, and the tools Atoi returns. If you prefer a script, \`${cli.installScript}\` installs the same CLI.`,
+    "- If the installer says that a folder is not on your PATH, add that folder, open a new terminal and carry on with the next line.",
+    "- `atoi account login` opens your browser to sign you in. It is not `atoi login`, which pairs a computer.",
+    "- `atoi mcp status --probe` checks your login, the connection and the tools Atoi returns.",
+    "",
+    "On macOS the CLI keeps your token in the Keychain. On Linux it keeps it in `~/.atoi/secrets.json`, a file only your account can read. Nothing in this repository holds a credential.",
     "",
     "### 2. Install the plugin in your client",
     "",
     "#### Claude Code",
     "",
-    fence("text", [
-      `/plugin marketplace add ${repositorySlug}`,
-      `/plugin install ${plugin.name}@${marketplace.name}`,
-    ]),
+    fence("text", addAndInstall.claude.map((command) => `/${command}`)),
     "",
-    `The same two steps from a shell are \`claude plugin marketplace add ${repositorySlug}\` and \`claude plugin install ${plugin.name}@${marketplace.name}\`.`,
+    `Then run \`/reload-plugins\` or start a new session. From a shell, the same two steps are \`claude ${addAndInstall.claude[0]}\` and \`claude ${addAndInstall.claude[1]}\`.`,
     "",
     "#### Codex",
     "",
-    fence("sh", [
-      `codex plugin marketplace add ${repositorySlug}`,
-      `codex plugin add ${plugin.name}@${marketplace.name}`,
-    ]),
+    fence("sh", addAndInstall.codex.map((command) => `codex ${command}`)),
     "",
-    "Start a new Codex session afterwards; `codex mcp list` shows the `atoi` server.",
+    "Then start a new Codex session. `codex mcp list` shows the `atoi` server.",
     "",
     "#### Cursor",
     "",
-    fence("sh", [
-      `git clone ${plugin.repository}.git`,
-      `cursor-agent --plugin-dir ./${repositoryName}/${plugin.dir}`,
-    ]),
+    fence("sh", [`git clone ${plugin.repository}.git`, `cursor-agent --plugin-dir ./${repositoryName}/${plugin.dir}`]),
     "",
-    `\`${plugin.dir}\` is a standard Agent Plugin: Cursor reads its \`plugin.json\`, \`skills/\` and \`mcp.json\` directly.`,
+    "This loads the plugin in Cursor's terminal agent for one session. It was last proven with version 2026.09.15. The Cursor app and Cursor's own marketplace command have not been tried yet.",
     "",
     "#### Any other agent",
     "",
-    `Point the agent at [\`${plugin.dir}/skills/atoi/SKILL.md\`](${plugin.dir}/skills/atoi/SKILL.md) and give it the same MCP server: \`${mcp.command} ${mcp.args.join(" ")}\` over stdio.`,
+    "Give the agent this MCP server. Most clients read it from a JSON file in this form:",
+    "",
+    fence("json", [
+      "{",
+      '  "mcpServers": {',
+      `    "${mcp.server}": { "command": "${mcp.command}", "args": [${mcp.args.map((arg) => JSON.stringify(arg)).join(", ")}] }`,
+      "  }",
+      "}",
+    ]),
+    "",
+    `Then add the skill. \`npx skills add ${repositorySlug}\` copies it for the agents it finds, or you can point your agent at [\`${plugin.dir}/skills/atoi/SKILL.md\`](${plugin.dir}/skills/atoi/SKILL.md).`,
+  ].join("\n");
+}
+
+function manageBlock() {
+  const id = `${plugin.name}@${marketplace.name}`;
+  return [
+    "Plugins from this repository do not update themselves. Update now and then, and when something in Atoi has changed.",
+    "",
+    "| | Claude Code | Codex |",
+    "| --- | --- | --- |",
+    `| Check | \`claude plugin list\` | \`codex plugin list\` |`,
+    `| Update | \`claude plugin marketplace update ${marketplace.name}\`, then \`claude plugin update ${id}\` | \`codex plugin marketplace upgrade ${marketplace.name}\` |`,
+    `| Remove | \`claude plugin uninstall ${id}\` | \`codex plugin remove ${id}\` |`,
+    "",
+    "Start a new session after each of these. In Cursor, run `git pull` in the clone to update. To update the CLI, run its installer again.",
+    "",
+    "To take away an agent's access to Atoi, run `atoi account logout`. It signs this computer's CLI out, and every client that uses the plugin loses access at once.",
+    "",
+    "### If something does not work",
+    "",
+    "| What you see | What to do |",
+    "| --- | --- |",
+    "| `Executable not found in $PATH`, or `atoi: command not found` | The Atoi CLI is not installed, or its folder is not on the PATH of the program that starts your agent. Do step 1, then restart the client |",
+    "| The `atoi` server fails or closes its connection | You are probably signed out. Run `atoi account login`, then restart the client |",
+    "| `Atoi operator login required` | Run `atoi account login`, then restart the client |",
+    "| The tools are there but every call fails | Run `atoi mcp status --probe`. It names the part that fails |",
+    "| The agent cannot approve something in Atoi | Some approvals can only be given in Atoi. Open Atoi and approve it there |",
+    `| An update says you are current, but the version is old | Run \`claude plugin marketplace update ${marketplace.name}\` first. Claude Code does not look again within 30 seconds |`,
+    "",
+    `Still stuck? [Open an issue](${plugin.repository}/issues) with your client's version, the output of \`atoi --version\` and the message you see. Leave out ids and tokens. For a security problem, read [SECURITY.md](SECURITY.md).`,
   ].join("\n");
 }
 
@@ -309,6 +326,7 @@ function fill(current: string, marker: string, body: string, file: string) {
 const markedFiles: Record<string, Array<[string, string]>> = {
   "README.md": [
     ["INSTALL", installBlock()],
+    ["MANAGE", manageBlock()],
     ["TOOLS", readmeTools()],
   ],
   [`${skillDir}/SKILL.md`]: [["TOOLS", toolsTable()]],

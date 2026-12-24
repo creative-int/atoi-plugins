@@ -1,9 +1,4 @@
-export type ClientId = "claude-code" | "codex" | "cursor";
-
 export type AtoiPluginsConfig = {
-  product: "atoi";
-  companionOf: "atoi";
-  repoProfile: "agent-plugin-companion";
   marketplace: {
     name: string;
     displayName: string;
@@ -38,24 +33,22 @@ export type AtoiPluginsConfig = {
     server: string;
     command: string;
     args: string[];
-    auth: "bearer";
   };
   cli: {
-    package: string;
-    installCommand: string;
-    installScript: string;
+    /** The one install route that works for everyone. The CLI is not on public npm. */
+    install: string;
+  };
+  registry: {
+    /** At most 100 characters, a limit of the MCP registry schema. */
+    description: string;
   };
   door: {
     resource: string;
     scope: string;
   };
-  clients: ClientId[];
 };
 
 export const atoiConfig: AtoiPluginsConfig = {
-  product: "atoi",
-  companionOf: "atoi",
-  repoProfile: "agent-plugin-companion",
   marketplace: {
     name: "atoi",
     displayName: "Atoi",
@@ -72,7 +65,7 @@ export const atoiConfig: AtoiPluginsConfig = {
     version: "0.4.0",
     displayName: "Atoi",
     description:
-      "Work in Atoi from the agent you are already in: Projects, Workspaces, the Workspace Thread, governed Tasks with change sets and proof, search, Inbox decisions, and receipts for every action.",
+      "Work in Atoi from your coding agent: read and write in your Workspaces' Threads, run Tasks and review their changes and proof, search, and answer what waits in your Inbox.",
     homepage: "https://atoi.app",
     repository: "https://github.com/creative-int/atoi-plugins",
     license: "MIT",
@@ -96,30 +89,29 @@ export const atoiConfig: AtoiPluginsConfig = {
     authentication: "ON_USE",
     shortDescription: "Work in Atoi from the agent you are already in",
     longDescription:
-      "Atoi brings its governed verbs into Codex: Projects and Workspaces, the Workspace Thread, Tasks with change sets and proof, search, Inbox decisions, Ideas, plans, automations, channels, skills, settings, usage, and a readiness check. Consequential actions raise the same approval card a person gets, and every action leaves a receipt you can read back in Atoi.",
+      "Your Atoi account in Codex: Workspaces and Projects, the Thread each Workspace keeps with Atoi's agent, Tasks with change sets and proof, search, Inbox decisions, Ideas, plans, automations, channels, skills, settings and usage. Codex works with your Atoi login and acts as you, so keep tool approval on for calls that change something. Approvals for spending, sending, deleting and publishing can only be given in Atoi. Needs the Atoi CLI.",
     capabilities: ["Read", "Write"],
     defaultPrompt: [
-      "What is waiting for me in my Atoi inbox?",
-      "Start a safe Atoi task that audits this project.",
-      "Review the change set on my latest Atoi task.",
+      "What is waiting for me in my Atoi Inbox?",
+      "Start an Atoi Task that audits this project without changing it.",
+      "Show me the changes from my latest Atoi Task.",
     ],
   },
   mcp: {
     server: "atoi",
     command: "atoi",
     args: ["mcp", "serve"],
-    auth: "bearer",
   },
   cli: {
-    package: "@creative-int/atoi-cli",
-    installCommand: "npm install -g @creative-int/atoi-cli",
-    installScript: "curl -fsSL https://atoi.app/install.sh | bash",
+    install: "curl -fsSL https://atoi.app/install.sh | bash",
+  },
+  registry: {
+    description: "Work in your Atoi Workspaces, Projects, Threads and Tasks from your coding agent.",
   },
   door: {
     resource: "https://atoi.app/api/mcp",
     scope: "operator",
   },
-  clients: ["claude-code", "codex", "cursor"],
 };
 
 export default atoiConfig;

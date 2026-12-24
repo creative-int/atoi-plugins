@@ -44,6 +44,7 @@
   "scripts": {
     "generate": "node tooling/generate.ts",
     "check:generated": "node tooling/generate.ts --check",
+    "refresh:reference": "node tooling/refresh-reference.ts",
     "typecheck": "tsc --noEmit",
     "smoke": "node tooling/smoke.ts",
     "test": "node --test \"tooling/**/*.test.ts\"",

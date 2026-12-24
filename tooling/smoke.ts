@@ -172,11 +172,6 @@ checks.push(`${skills.length} skill(s) name themselves and link only files insid
 const reference = readJson(join(root, "tooling/reference/mcp-reference.json"));
 const toolNames: string[] = reference.tools.map((tool: Json) => tool.name);
 assert.equal(new Set(toolNames).size, toolNames.length, "the reference names each tool once");
-assert.deepEqual(
-  claudeEntry.metadata?.tools?.map((tool: Json) => tool.name),
-  toolNames,
-  "the Claude Code catalog lists the reference's tools in order",
-);
 const prose = [
   join(pluginRoot, "skills/atoi/SKILL.md"),
   join(pluginRoot, "skills/atoi/references/work-and-proof.md"),
@@ -198,7 +193,7 @@ assert.deepEqual(
   toolNames,
   "references/tools.md documents every tool in reference order",
 );
-checks.push(`the skill, its references, the README and the Claude catalog name exactly the ${toolNames.length} tools the reference ships`);
+checks.push(`the skill, its references and the README name exactly the ${toolNames.length} tools the reference ships`);
 
 const shipped = [
   ...readJson(join(root, "package.json")).files.flatMap((entry: string) => {

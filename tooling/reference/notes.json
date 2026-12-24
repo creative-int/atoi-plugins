@@ -1,0 +1,103 @@
+{
+  "atoi_projects": {
+    "plain": "List, open, create, change, archive and restore Projects",
+    "rules": [
+      "Only `list` and `create` take `workspace_id`."
+    ]
+  },
+  "atoi_workspace": {
+    "plain": "List, create and rename Workspaces; show and set the repository a Project works on",
+    "rules": [
+      "`update` needs at least one of `name`, `description`, `emoji`, `color`, `icon` or `clear_mark`.",
+      "`icon` needs a `color`.",
+      "`directory_path` is a folder inside the repository, and only `bind` uses it.",
+      "`report` needs a Project with a bound source. Without a reported `base_revision`, no change set of the Project can be verified."
+    ]
+  },
+  "atoi_tasks": {
+    "plain": "Start a Task, follow it, stop it, and review, apply or publish the changes it made",
+    "rules": [
+      "Every action except `list` and `start` needs `task_id`.",
+      "`start` needs `project_id` and `prompt`.",
+      "`continue` needs `prompt` and a Task that is `done` or `failed`. It starts a new Task.",
+      "`apply` and `draft-pr` need `change_set_id`, `change_set_fingerprint`, `confirmation: true` and `idempotency_key`.",
+      "`head_branch` must start with `atoi/`. Leave it out and Atoi names the branch.",
+      "`list` covers the Personal Workspace, or the one Project named in `project_id`."
+    ]
+  },
+  "atoi_threads": {
+    "plain": "Read and write in the Thread of a Workspace, give or refuse approvals, and start a Task from there",
+    "rules": [
+      "`request_id` names an approval from the `decisions` list. No action here answers a question from the `asks` list.",
+      "`timings` needs `thread_id` or `workspace_id`.",
+      "`launch` refuses `confirmation`."
+    ]
+  },
+  "atoi_search": {
+    "plain": "Search Threads, messages, Projects, Tasks, files and results",
+    "rules": [
+      "`scope` is `account` for every Workspace, `workspace:<id>` for one, or a kind of record: `all`, `chats`, `messages`, `projects`, `tasks`, `attachments`, `outputs` or `links`. Any other word is read as a Workspace id and answers `not_found`."
+    ]
+  },
+  "atoi_inbox": {
+    "plain": "Read what is waiting for you, and answer, keep, dismiss or snooze it",
+    "rules": [
+      "Every action except `list` needs `item_id`.",
+      "`edit` needs `text`, and `snooze` needs `snoozed_until`.",
+      "`approve` and `deny` need `confirmation: true`.",
+      "`list` covers the Personal Workspace only."
+    ]
+  },
+  "atoi_ideas": {
+    "plain": "Read the Ideas Atoi wrote for you, refresh them, answer one or dismiss one",
+    "rules": [
+      "`answer` needs `delivery_id` and `option_id`.",
+      "`dismiss` needs `connection_id`."
+    ]
+  },
+  "atoi_usage": {
+    "plain": "Read what your use of Atoi cost, by day and by model",
+    "rules": []
+  },
+  "atoi_plan": {
+    "plain": "List plans, and archive or restore one",
+    "rules": [
+      "`archive` and `restore` need `plan_id`, and `workspace_id` when the plan is not in the Personal Workspace."
+    ]
+  },
+  "atoi_automations": {
+    "plain": "List, create, change, run and remove Automations",
+    "rules": [
+      "Every action except `list` and `create` needs `automation_id`.",
+      "`create` needs `name` and `prompt`. Without a `schedule` it runs only when you `trigger` it.",
+      "`remove` needs `confirmation: true`.",
+      "`schedule.type` `daily` needs `hour`, `interval` needs `hours`, `monthly` needs `dayOfMonth` and `hour`, and `once` needs `date` and `hour`. `minute` is 0 when left out. In `daysOfWeek`, 0 is Sunday and 6 is Saturday.",
+      "The clock of a schedule is the Automation's own time zone. No argument here sets it, so a new Automation runs on UTC. `update` keeps the zone an Automation already has.",
+      "`toggle` flips the present state, so a repeated call undoes the first. `update` with `enabled` does not.",
+      "`list` covers the Personal Workspace only."
+    ]
+  },
+  "atoi_channels": {
+    "plain": "List, connect, test and disconnect message channels such as Slack and Telegram",
+    "rules": []
+  },
+  "atoi_skills": {
+    "plain": "List Atoi's own skills, and turn one on or off or remove it",
+    "rules": []
+  },
+  "atoi_plugins": {
+    "plain": "List Atoi's own plugins, and install one, turn it on or off or remove it",
+    "rules": []
+  },
+  "atoi_settings": {
+    "plain": "Read and change settings, and connect or disconnect services such as GitHub",
+    "rules": [
+      "`get` without `client` answers for the terminal app only. Use `all` for every app.",
+      "`disconnect` works for `github`, `slack`, `linear` and `google-workspace`."
+    ]
+  },
+  "atoi_doctor": {
+    "plain": "Check whether Atoi is ready to work for you",
+    "rules": []
+  }
+}
