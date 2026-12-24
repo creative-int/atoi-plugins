@@ -16,6 +16,6 @@ wrong word, so nothing speaks against the skills having loaded.
 
 The script of that day counted a claim without an answer as failed. Since then it
 records such a claim as not observed and the client as inconclusive. It says failed
-only when it saw something that contradicts a claim. Each receipt also records how
-busy the computer was at the start and at the end. The run at 18:43 UTC proved the
-same layout again at the next commit.
+only when it saw something that contradicts a claim. The receipts of that day also
+record how busy the computer was. The run at 18:43 UTC proved Cursor again, at the
+next commit.
