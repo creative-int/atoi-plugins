@@ -62,6 +62,8 @@ function describe(response: Exchange) {
     .join(" ");
 }
 
+const shown = (value: unknown) => JSON.stringify(value) ?? "absent";
+
 /** Asks the address what a client asks before anyone signs in, and checks each answer. */
 export async function proveDoor({ resource, scope, clientId, redirectUri, fetch }: DoorOptions) {
   const checks: Check[] = [];
@@ -168,7 +170,7 @@ export async function proveDoor({ resource, scope, clientId, redirectUri, fetch 
   for (const [claim, source, field, test] of documentClaims) {
     if (documents.length === 0) notObserved(claim, source, "no resource metadata was served");
     else {
-      const evidence = documents.map(({ url, content }) => `${url}: ${JSON.stringify(content[field])}`).join("; ");
+      const evidence = documents.map(({ url, content }) => `${url}: ${shown(content[field])}`).join("; ");
       check(claim, source, documents.every(({ content }) => test(content[field])), evidence);
     }
   }
@@ -238,7 +240,7 @@ export async function proveDoor({ resource, scope, clientId, redirectUri, fetch 
     ],
   ];
   for (const [claim, source, fields, test] of serverClaims) {
-    if (server) check(claim, source, test(server), fields.map((field) => JSON.stringify(server[field])).join(" "));
+    if (server) check(claim, source, test(server), fields.map((field) => shown(server[field])).join(" "));
     else notObserved(claim, source, "no authorization server metadata was served");
   }
 
