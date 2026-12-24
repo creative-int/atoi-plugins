@@ -1,6 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import {
+  accessSync,
+  chmodSync,
+  constants,
+  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -9,479 +13,574 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { availableParallelism, homedir, loadavg } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { homedir } from "node:os";
+import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 
 import { atoiConfig } from "../atoi.config.ts";
+import type { StandInEntry, StandInSettings } from "./atoi-stand-in.ts";
+import { firstDifference, packageDigest, readFiles, type Files } from "./package-files.ts";
+import { count, record, settle, toolVersion, type Claim, type ClientResult, type InstallReceipt } from "./receipts.ts";
 import { scrubCredentials, serializeProof } from "./scrub.ts";
 
-type Status = "proven" | "failed" | "inconclusive" | "skipped";
-type Step = { argv: string[]; exit: number | null; ms: number; output: string };
-type RunOptions = { env?: Record<string, string>; cwd?: string; timeoutMs?: number; private?: boolean };
-type ClientResult = {
-  client: string;
-  status: Status;
-  clientVersion: string | null;
-  commit: string | null;
-  assertions: Array<{ claim: string; held: boolean; observed: boolean; evidence: string }>;
-  notes: string[];
-  steps: Step[];
-};
+type Step = { argv: string[]; exit: number | null; output: string };
+type Result = ClientResult & { assertions: Required<Omit<Claim, "source">>[]; notes: string[]; steps: Step[] };
+/** Whether something could be seen at all, and if not, why. */
+type Seen = { finished: boolean; reason?: string };
+type Outcome = Seen & { exit: number | null; stdout: string; output: string };
+type StepOptions = { timeoutMs?: number; cwd?: string; private?: boolean };
+type InstalledAtoi = { path: string; version: string; connected: boolean };
 type Package = {
-  pluginDir: string;
+  clone: string;
+  commit: string;
+  /** What each client is told to add: the clone, or the repository on GitHub. */
+  marketplace: string;
+  onGitHub: boolean;
+  folder: string;
+  files: Files;
   name: string;
   version: string;
+  skills: string[];
   claudeId: string;
   codexId: string;
-  codexMarketplace: string;
-  server: { name: string; command: string; args: string[] };
-  skills: string[];
-  manifestSha256: string;
-  mcpSha256: string;
 };
+
+/** A reason to stop that the person who ran the tool can act on. */
+class Refusal extends Error {}
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
-const loadAtStart = loadavg();
-const roundLoad = (values: number[]) => values.map((value) => Math.round(value * 100) / 100);
-const pluginDirName = atoiConfig.plugin.dir;
-const argv = process.argv.slice(2);
-const flag = (name: string, fallback?: string) => {
-  const index = argv.indexOf(`--${name}`);
-  return index >= 0 ? argv[index + 1] : fallback;
-};
-const source = flag("source", repoRoot) as string;
-const clients = (flag("clients", "claude-code,codex,cursor") as string).split(",");
-const runId = randomUUID();
-const runDir = resolve(flag("out", join(repoRoot, ".artifacts/install-proof", runId)) as string);
-mkdirSync(runDir, { recursive: true });
+const programs = { "claude-code": "claude", codex: "codex", cursor: "cursor-agent" };
+type ClientName = keyof typeof programs;
+const clientNames = Object.keys(programs) as ClientName[];
+const BRIDGE = ["mcp", "serve"];
+const DEFAULT_TIMEOUT_MS = 180_000;
 
-const isGitHubSlug = /^[\w.-]+\/[\w.-]+$/.test(source) && !existsSync(source);
-const cloneUrl = isGitHubSlug ? `https://github.com/${source}.git` : resolve(source);
+/** The variables a client gets besides PATH and HOME. The second row lets it reach GitHub from behind a proxy. */
+const passedOn = [
+  ...["LANG", "LC_ALL", "TERM", "TMPDIR", "USER"],
+  ...["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"].flatMap((name) => [name, name.toLowerCase()]),
+  ...["SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS", "GIT_SSL_CAINFO"],
+];
 
-function scrub(text: string) {
-  return scrubCredentials(text)
-    .split(realpathSync(runDir)).join("<run>")
-    .split(runDir).join("<run>")
-    .split(homedir()).join("~")
-    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, (email) => (email === "support@creative-int.com" ? email : "<email>"));
+const short = (commit: string) => commit.slice(0, 12);
+const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8"));
+const code = (words: string[]) => `\`${words.join(" ")}\``;
+
+function parseJson(text: string): any {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }
 
-function run(
-  steps: Step[],
-  command: string,
-  args: string[],
-  options: RunOptions = {},
-) {
-  const started = Date.now();
-  const result = spawnSync(command, args, {
-    cwd: options.cwd ?? runDir,
-    env: { ...process.env, ...options.env },
+function findProgram(name: string): string | null {
+  for (const folder of (process.env.PATH ?? "").split(delimiter).filter(Boolean)) {
+    const path = join(folder, name);
+    try {
+      accessSync(path, constants.X_OK);
+      if (statSync(path).isFile()) return path;
+    } catch {}
+  }
+  return null;
+}
+
+/** Runs a program and says whether it came to an end by itself. */
+function runProgram(command: string, args: string[], options: { env?: NodeJS.ProcessEnv; cwd?: string; timeoutMs?: number } = {}): Outcome {
+  const timeout = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const { status, stdout, stderr, error } = spawnSync(command, args, {
+    cwd: options.cwd,
+    env: options.env ?? process.env,
     encoding: "utf8",
-    timeout: options.timeoutMs ?? 180_000,
+    timeout,
     maxBuffer: 64 * 1024 * 1024,
   });
-  const output = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error ? String(result.error) : ""}`;
-  steps.push({
-    argv: [command, ...args].map(scrub),
-    exit: result.status,
-    ms: Date.now() - started,
-    output: options.private
-      ? `<withheld: ${output.length} bytes, sha256 ${createHash("sha256").update(output).digest("hex")}>`
-      : scrub(output).slice(0, 4000),
-  });
-  return { exit: result.status, stdout: result.stdout ?? "", output };
-}
-
-const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8"));
-const digest = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
-
-function inspect(target: string): Package {
-  const pluginDir = join(target, pluginDirName);
-  const manifest = readJson(join(pluginDir, "plugin.json"));
-  const mcpConfig = readJson(join(pluginDir, "mcp.json"));
-  const [serverName, server] = Object.entries(mcpConfig.mcpServers)[0] as [string, any];
-  const skillsRoot = join(pluginDir, "skills");
+  const timedOut = (error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT";
   return {
-    pluginDir,
-    name: manifest.name,
-    version: manifest.version,
-    claudeId: `${manifest.name}@${readJson(join(target, ".claude-plugin/marketplace.json")).name}`,
-    codexId: `${manifest.name}@${readJson(join(target, ".agents/plugins/marketplace.json")).name}`,
-    codexMarketplace: readJson(join(target, ".agents/plugins/marketplace.json")).name,
-    server: { name: serverName, command: server.command, args: server.args ?? [] },
-    skills: readdirSync(skillsRoot).filter((entry) => existsSync(join(skillsRoot, entry, "SKILL.md"))).sort(),
-    manifestSha256: digest(join(pluginDir, "plugin.json")),
-    mcpSha256: digest(join(pluginDir, "mcp.json")),
+    finished: status !== null,
+    reason: `${code([command, ...args])} did not finish${timedOut ? ` within ${timeout / 1000} seconds` : error ? `: ${error.message}` : ""}`,
+    exit: status,
+    stdout: stdout ?? "",
+    output: `${stdout ?? ""}${stderr ?? ""}`,
   };
 }
 
-let proven = null as { commit: string; pkg: Package } | null;
-
-function freshClone(out: ClientResult, name: string) {
-  const target = join(runDir, name);
-  run(out.steps, "git", ["clone", "--quiet", cloneUrl, target]);
-  const commit = run(out.steps, "git", ["-C", target, "rev-parse", "HEAD"]).stdout.trim();
-  const pkg = inspect(target);
-  out.commit = commit;
-  proven ??= { commit, pkg };
-  if (proven.commit !== commit) out.notes.push(`cloned ${commit}, not ${proven.commit}: the branch moved during the run`);
-  return { target, commit, pkg };
+/** Puts a recording stand-in for `atoi` into a folder, to go first on a client's PATH. */
+function putStandIn(folder: string, atoi: InstalledAtoi | null) {
+  const log = join(folder, "atoi.log");
+  const settings = join(folder, "atoi.json");
+  const installed = atoi?.connected ? { command: atoi.path, home: homedir() } : null;
+  writeFileSync(settings, JSON.stringify({ log, installed } satisfies StandInSettings));
+  const script = [process.execPath, join(repoRoot, "tooling/atoi-stand-in.ts"), settings].map((path) => `'${path.replaceAll("'", "'\\''")}'`);
+  writeFileSync(join(folder, "atoi"), `#!/bin/sh\nexec ${script.join(" ")} "$@"\n`);
+  chmodSync(join(folder, "atoi"), 0o755);
+  return log;
 }
 
-function result(client: string): ClientResult {
-  return { client, status: "inconclusive", clientVersion: null, commit: null, assertions: [], notes: [], steps: [] };
+const homeOf = (name: ClientName, runFolder: string) => join(runFolder, name, "home");
+
+/** Prepares an empty home for a client. The result collects what its proof does and finds. */
+export function startClient(name: ClientName, runFolder: string, redact = scrubCredentials, atoi: InstalledAtoi | null = null) {
+  const home = homeOf(name, runFolder);
+  const [bin, workspace] = ["bin", "workspace"].map((part) => join(runFolder, name, part));
+  for (const folder of [home, bin, workspace]) mkdirSync(folder, { recursive: true });
+  const log = putStandIn(bin, atoi);
+  const names = name === "cursor" ? [...passedOn, "CURSOR_API_KEY"] : passedOn;
+  const env = {
+    ...Object.fromEntries(names.filter((variable) => process.env[variable]).map((variable) => [variable, process.env[variable]])),
+    PATH: [bin, process.env.PATH].join(delimiter),
+    HOME: home,
+  };
+  const result: Result = { client: name, status: "inconclusive", clientVersion: null, commit: null, assertions: [], notes: [], steps: [] };
+  return {
+    home,
+    workspace,
+    result,
+    atoi,
+    step(command: string, args: string[], options: StepOptions = {}): Outcome {
+      const outcome = runProgram(command, args, { env, cwd: options.cwd ?? workspace, timeoutMs: options.timeoutMs });
+      result.steps.push({
+        argv: [command, ...args].map(redact),
+        exit: outcome.exit,
+        output: options.private ? `<withheld: ${outcome.output.length} characters>` : redact(outcome.output).slice(0, 4000),
+      });
+      return outcome;
+    },
+    /** Records a claim. What an unfinished command says is not held against the plugin. */
+    claim(claim: string, seen: Seen, held: boolean, evidence: string) {
+      result.assertions.push({
+        claim,
+        held: seen.finished && held,
+        observed: seen.finished,
+        evidence: redact(seen.finished ? evidence : `not observed: ${seen.reason}`).slice(0, 600),
+      });
+    },
+    /** What the stand-in for `atoi` wrote down so far. */
+    bridge: (): StandInEntry[] => (existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : []),
+  };
 }
+type Client = ReturnType<typeof startClient>;
 
-function assertClaim(out: ClientResult, claim: string, held: boolean, evidence: string, observed = true) {
-  out.assertions.push({ claim, held: observed && held, observed, evidence: scrub(evidence).slice(0, 600) });
-  return held;
-}
-
-function settle(out: ClientResult) {
-  const contradicted = out.assertions.some((a) => a.observed && !a.held);
-  const unobserved = out.assertions.some((a) => !a.observed);
-  out.status =
-    out.assertions.length === 0 ? "inconclusive" : contradicted ? "failed" : unobserved ? "inconclusive" : "proven";
-  return out;
-}
-
-const commandLine = (pkg: Package) => [pkg.server.command, ...pkg.server.args].join(" ");
-
-function proveClaudeCode(): ClientResult {
-  const out = result("claude-code");
-  const home = join(runDir, "claude-home");
-  mkdirSync(home, { recursive: true });
-  const env = { CLAUDE_CONFIG_DIR: home };
-  out.clientVersion = run(out.steps, "claude", ["--version"]).stdout.trim();
-  const { target, pkg } = freshClone(out, "claude-clone");
-  out.notes.push(`marketplace source: ${isGitHubSlug ? source : "fresh local clone"}`);
-
-  const validate = run(out.steps, "claude", ["plugin", "validate", target], { env });
-  assertClaim(out, "claude plugin validate accepts the marketplace", validate.exit === 0, validate.output);
-  const add = run(out.steps, "claude", ["plugin", "marketplace", "add", isGitHubSlug ? source : target], { env });
-  assertClaim(out, "the marketplace adds", add.exit === 0, add.output);
-  const install = run(out.steps, "claude", ["plugin", "install", pkg.claudeId], { env });
-  assertClaim(out, `${pkg.claudeId} installs`, install.exit === 0, install.output);
-
-  const list = run(out.steps, "claude", ["plugin", "list", "--json"], { env });
-  let entry: any = null;
+/** Runs one client's proof. When it stops with an error, what it found so far is kept and the rest was not observed. */
+export function runProver(client: Client, prove: (client: Client) => void): Result {
   try {
-    entry = JSON.parse(list.stdout).find((item: any) => item.id === pkg.claudeId);
-  } catch {}
-  assertClaim(out, `installed version is ${pkg.version}`, entry?.version === pkg.version, list.stdout);
-  assertClaim(
-    out,
-    "the installed plugin declares the stdio bridge from the portable mcp.json",
-    JSON.stringify(entry?.mcpServers?.[pkg.server.name]) ===
-      JSON.stringify({ type: "stdio", command: pkg.server.command, args: pkg.server.args }),
-    JSON.stringify(entry?.mcpServers ?? null),
+    prove(client);
+  } catch (error) {
+    client.claim("the proof runs to its end", { finished: false, reason: (error as Error).message }, false, "");
+  }
+  client.result.status = settle(client.result.assertions);
+  return client.result;
+}
+
+/** Claims that the client fetched the commit that was cloned. A client that was given the clone cannot differ. */
+function claimCommit(client: Client, pkg: Package, label: string, step: Outcome, checkout: string | undefined) {
+  if (!pkg.onGitHub) {
+    client.result.commit = pkg.commit;
+    return;
+  }
+  const claim = `${label} fetches commit ${short(pkg.commit)}`;
+  if (!checkout) {
+    client.claim(claim, step.finished ? { finished: false, reason: "the client does not say where its copy is" } : step, false, "");
+    return;
+  }
+  const head = client.step("git", ["-C", checkout, "rev-parse", "HEAD"]);
+  const commit = head.stdout.trim();
+  client.result.commit = commit || null;
+  const difference = commit === pkg.commit ? "" : `: ${firstDifference(readFiles(pkg.clone), readFiles(checkout)) ?? "every file is the same"}`;
+  client.claim(claim, head, commit === pkg.commit, `it holds ${short(commit)}${difference}`);
+}
+
+function claimFiles(client: Client, pkg: Package, step: Outcome, folder: string | undefined) {
+  const difference = folder && existsSync(folder) ? firstDifference(pkg.files, readFiles(folder)) : "no installed files were found";
+  client.claim(
+    `the installed files are the ${pkg.files.size} files of ${atoiConfig.plugin.dir} at ${short(pkg.commit)}`,
+    step,
+    difference === null,
+    difference ?? `${pkg.files.size} files, each with the same content`,
+  );
+}
+
+/** Claims that the client started the bridge. Only the stand-in's own log counts, never what the client says about it. */
+function claimBridge(client: Client, pkg: Package, label: string, step: Outcome, said = "") {
+  const entries = client.bridge();
+  const runs = entries.flatMap(({ run }) => (run ? [run] : []));
+  const asked = [...new Set(entries.flatMap(({ asked }) => asked ?? []))];
+  const started = runs.some((args) => args.join(" ") === BRIDGE.join(" "));
+  const how = runs.length > 0 ? `run as ${code(["atoi", ...(started ? BRIDGE : runs[0])])}` : "not run";
+  const evidence = `the stand-in for atoi was ${how}${asked.length > 0 ? ` and asked for ${asked.join(", ")}` : ""}`;
+  const seen = started ? { finished: true } : step;
+  client.claim(`${label} starts ${code(["atoi", ...BRIDGE])}`, seen, started, `${evidence}${said && `. ${label} says: ${said}`}`);
+  client.claim(`${label} asks the bridge for its tools`, seen, asked.includes("tools/list"), evidence);
+  if (!client.atoi?.connected) return;
+
+  const described: string[] = readJson(join(pkg.clone, "tooling/reference/mcp-reference.json")).tools.map((tool: { name: string }) => tool.name);
+  const listed = [...new Set(entries.flatMap(({ tools }) => tools ?? []))];
+  const missing = described.filter((name) => !listed.includes(name));
+  const extra = listed.filter((name) => !described.includes(name));
+  client.claim(
+    `signed in to Atoi, ${label} lists the ${described.length} tools the package describes`,
+    seen,
+    missing.length + extra.length === 0,
+    [`${listed.length} tools`, missing.length > 0 && `without ${missing.join(", ")}`, extra.length > 0 && `also ${extra.join(", ")}`]
+      .filter(Boolean)
+      .join(", "),
+  );
+}
+
+function proveClaudeCode(client: Client, pkg: Package) {
+  const label = "Claude Code";
+  const claude = (...args: string[]) => client.step("claude", args);
+
+  const validate = claude("plugin", "validate", "--strict", pkg.clone);
+  client.claim("`claude plugin validate --strict` accepts the marketplace", validate, validate.exit === 0, validate.output);
+  const add = claude("plugin", "marketplace", "add", pkg.marketplace);
+  client.claim(`${label} adds the marketplace`, add, add.exit === 0, add.output);
+  const known = claude("plugin", "marketplace", "list", "--json");
+  const marketplace = parseJson(known.stdout)?.find((item: any) => `${pkg.name}@${item.name}` === pkg.claudeId);
+  claimCommit(client, pkg, label, known, marketplace?.installLocation);
+  const install = claude("plugin", "install", pkg.claudeId);
+  client.claim(`${label} installs ${pkg.claudeId}`, install, install.exit === 0, install.output);
+
+  const list = claude("plugin", "list", "--json");
+  const entry = parseJson(list.stdout)?.find((item: any) => item.id === pkg.claudeId);
+  client.claim(`the installed version is ${pkg.version}`, list, entry?.version === pkg.version, `version ${entry?.version ?? "not listed"}`);
+  claimFiles(client, pkg, list, entry?.installPath);
+  const server = entry?.mcpServers?.[atoiConfig.mcp.server];
+  client.claim(
+    `the installed plugin declares the bridge ${code(["atoi", ...BRIDGE])}`,
+    list,
+    JSON.stringify(server) === JSON.stringify({ type: "stdio", command: "atoi", args: BRIDGE }),
+    server ? JSON.stringify(server) : `no server named ${atoiConfig.mcp.server}`,
   );
 
-  const details = run(out.steps, "claude", ["plugin", "details", pkg.claudeId], { env });
-  const skillLine = details.stdout.match(/Skills \((\d+)\)\s+(.*)/);
-  const listed = (skillLine?.[2] ?? "").split(/[,\s]+/).filter(Boolean).sort();
-  assertClaim(
-    out,
-    `Claude Code loads the skills ${pkg.skills.join(", ")}`,
-    JSON.stringify(listed) === JSON.stringify(pkg.skills),
+  const details = claude("plugin", "details", pkg.claudeId);
+  const skillLine = details.stdout.match(/Skills \(\d+\)\s+(.*)/);
+  const loaded = (skillLine?.[1] ?? "").split(/[,\s]+/).filter(Boolean).sort();
+  client.claim(
+    `${label} loads these skills and no others: ${pkg.skills.join(", ")}`,
+    details,
+    loaded.join() === pkg.skills.join(),
     skillLine?.[0] ?? details.output,
   );
 
-  const mcpList = run(out.steps, "claude", ["mcp", "list"], { env, timeoutMs: 240_000 });
-  const prefix = `plugin:${pkg.name}:${pkg.server.name}:`;
-  const serverLine = mcpList.stdout.split("\n").find((line) => line.startsWith(prefix)) ?? "";
-  assertClaim(
-    out,
-    `Claude Code registers ${prefix.slice(0, -1)} as \`${commandLine(pkg)}\``,
-    serverLine.includes(commandLine(pkg)),
-    serverLine || mcpList.output,
-  );
-  out.notes.push(`bridge connection as observed by Claude Code: ${serverLine.split(" - ")[1] ?? "unknown"}`);
-  return settle(out);
+  // Claude Code starts a plugin's servers for `mcp list` only in a folder that the person trusts.
+  const configFile = join(client.home, ".claude.json");
+  const config = existsSync(configFile) ? readJson(configFile) : {};
+  config.projects = { [realpathSync(client.workspace)]: { hasTrustDialogAccepted: true } };
+  writeFileSync(configFile, JSON.stringify(config));
+  const servers = claude("mcp", "list");
+  const line = servers.stdout.split("\n").find((text) => text.startsWith(`plugin:${pkg.name}:${atoiConfig.mcp.server}:`));
+  claimBridge(client, pkg, label, servers, line ?? servers.output.trim());
 }
 
-function proveCodex(): ClientResult {
-  const out = result("codex");
-  const home = join(runDir, "codex-home");
-  mkdirSync(home, { recursive: true });
-  const env = { CODEX_HOME: home };
-  out.clientVersion = run(out.steps, "codex", ["--version"]).stdout.trim();
-  const { target, pkg } = freshClone(out, "codex-clone");
-  out.notes.push(`marketplace source: ${isGitHubSlug ? source : "fresh local clone"}`);
+function proveCodex(client: Client, pkg: Package) {
+  const label = "Codex";
+  const codex = (...args: string[]) => client.step("codex", args);
 
-  const add = run(out.steps, "codex", ["plugin", "marketplace", "add", isGitHubSlug ? source : target], { env });
-  assertClaim(out, "the marketplace adds", add.exit === 0, add.output);
-  const listed = run(out.steps, "codex", ["plugin", "list"], { env });
-  assertClaim(
-    out,
-    "Codex reads the catalog at .agents/plugins/marketplace.json",
-    listed.stdout.includes(".agents/plugins/marketplace.json") && listed.stdout.includes(pkg.codexId),
-    listed.stdout,
-  );
-  const install = run(out.steps, "codex", ["plugin", "add", pkg.codexId, "--json"], { env });
-  let installed: any = null;
-  try {
-    installed = JSON.parse(install.stdout);
-  } catch {}
-  assertClaim(out, `${pkg.codexId} installs at ${pkg.version}`, installed?.version === pkg.version, install.output);
+  const add = codex("plugin", "marketplace", "add", pkg.marketplace, "--json");
+  client.claim(`${label} adds the marketplace`, add, add.exit === 0, add.output);
+  claimCommit(client, pkg, label, add, parseJson(add.stdout)?.installedRoot);
+  const list = codex("plugin", "list");
+  const catalog = ".agents/plugins/marketplace.json";
+  client.claim(`${label} reads the catalog at ${catalog}`, list, list.stdout.includes(catalog) && list.stdout.includes(pkg.codexId), list.stdout);
+  const install = codex("plugin", "add", pkg.codexId, "--json");
+  const installed = parseJson(install.stdout);
+  client.claim(`${label} installs ${pkg.codexId} at ${pkg.version}`, install, installed?.version === pkg.version, install.output);
+  claimFiles(client, pkg, install, installed?.installedPath);
 
-  const servers = run(out.steps, "codex", ["mcp", "list", "--json"], { env });
-  let server: any = null;
-  try {
-    server = JSON.parse(servers.stdout).find((item: any) => item.name === pkg.server.name);
-  } catch {}
-  assertClaim(
-    out,
-    "Codex loads the stdio bridge from the portable mcp.json with PLUGIN_ROOT and PLUGIN_DATA",
+  const servers = codex("mcp", "list", "--json");
+  const server = parseJson(servers.stdout)?.find((item: any) => item.name === atoiConfig.mcp.server);
+  const { type, command, args, env } = server?.transport ?? {};
+  client.claim(
+    `the installed plugin declares the bridge ${code(["atoi", ...BRIDGE])}, and ${label} gives it PLUGIN_ROOT and PLUGIN_DATA`,
+    servers,
     server?.enabled === true &&
-      server?.transport?.type === "stdio" &&
-      server?.transport?.command === pkg.server.command &&
-      JSON.stringify(server?.transport?.args) === JSON.stringify(pkg.server.args) &&
-      typeof server?.transport?.env?.PLUGIN_ROOT === "string" &&
-      typeof server?.transport?.env?.PLUGIN_DATA === "string",
-    JSON.stringify(server ?? null),
+      JSON.stringify([type, command, args]) === JSON.stringify(["stdio", "atoi", BRIDGE]) &&
+      typeof env?.PLUGIN_ROOT === "string" &&
+      typeof env?.PLUGIN_DATA === "string",
+    server ? JSON.stringify(server) : `no server named ${atoiConfig.mcp.server}`,
   );
 
-  const prompt = run(out.steps, "codex", ["debug", "prompt-input", "ping"], { env, private: true });
-  const rendered = prompt.stdout.replaceAll("\\n", "\n");
-  const roots = new Map(
-    [...rendered.matchAll(/^- `(r\d+)` = `([^`]+)`/gm)].map((match) => [match[1], match[2]]),
-  );
-  const canonical = (path: string) => path.replace(/^\/private\/tmp\//, "/tmp/");
-  const installedSkills = canonical(
-    `${realpathSync(home)}/plugins/cache/${pkg.codexMarketplace}/${pkg.name}/${pkg.version}/skills`,
-  );
-  const missing = pkg.skills.filter((skill) => {
-    const line = rendered.match(new RegExp(`^- ${pkg.name}:${skill}: .*\\(file: (r\\d+)/([^)]+)\\)$`, "m"));
-    const rootPath = line ? roots.get(line[1]) : undefined;
-    if (!line || !rootPath) return true;
-    return canonical(`${rootPath}/${line[2]}`) !== `${installedSkills}/${skill}/SKILL.md`;
-  });
-  assertClaim(
-    out,
-    `the model-visible prompt lists ${pkg.skills.map((skill) => `${pkg.name}:${skill}`).join(", ")} from the installed cache`,
+  // This prints what Codex would send with a first message, and starts the plugin's servers to do so. No model runs.
+  const prompt = client.step("codex", ["debug", "prompt-input", "ping"], { private: true });
+  const skills = skillsInPrompt(prompt.stdout);
+  const home = realpathSync(client.home);
+  const wanted = pkg.skills.map((skill) => ({
+    name: `${pkg.name}:${skill}`,
+    path: join(canonical(installed?.installedPath ?? home), "skills", skill, "SKILL.md"),
+  }));
+  const missing = wanted.filter(({ name, path }) => !skills.some((skill) => skill.name === name && skill.path === path));
+  client.claim(
+    `the prompt of ${label} lists ${wanted.map(({ name }) => name).join(", ")} from the installed files`,
+    prompt,
     prompt.exit === 0 && missing.length === 0,
-    missing.length === 0 ? `all ${pkg.skills.length} skill(s) resolve into the installed cache` : `missing: ${missing.join(", ")}`,
+    missing.length === 0 ? wanted.map(({ name, path }) => `${name} from ${path}`).join(", ") : `not listed: ${missing.map(({ name }) => name).join(", ")}`,
   );
-  return settle(out);
+  const outside = skills.filter(({ path }) => !path.startsWith(`${home}/`));
+  client.claim(
+    `the prompt of ${label} lists no skill from outside the home of this run`,
+    prompt,
+    prompt.exit === 0 && outside.length === 0,
+    outside.length === 0 ? `${skills.length} skills, all from inside it` : outside.map(({ name, path }) => `${name} from ${path}`).join(", "),
+  );
+  claimBridge(client, pkg, label, prompt);
 }
 
-function cursorRun(out: ClientResult, workspace: string, args: string[], tmp: string) {
-  let last = { exit: null as number | null, stdout: "" };
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    const outcome = run(out.steps, "cursor-agent", args, { cwd: workspace, env: { TMPDIR: tmp }, timeoutMs: 240_000 });
-    last = { exit: outcome.exit, stdout: outcome.stdout };
-    if (outcome.exit === 0) break;
-  }
-  return last;
+const canonical = (path: string) => (existsSync(path) ? realpathSync(path) : path);
+
+/** Reads the skills that a Codex prompt lists. A skill's path starts with a short name for its folder. */
+function skillsInPrompt(prompt: string) {
+  const messages: Array<{ content?: Array<{ text?: string }> }> = parseJson(prompt) ?? [];
+  const text = messages.flatMap(({ content }) => content ?? []).map((part) => part.text ?? "").join("\n");
+  const folders = new Map([...text.matchAll(/^- `(r\d+)` = `([^`]+)`/gm)].map(([, name, path]) => [name, path]));
+  return [...text.matchAll(/^- (\S+): .*\(file: ([^)]+)\)$/gm)].map(([, name, path]) => {
+    const [first, ...rest] = path.split("/");
+    return { name, path: canonical(folders.has(first) ? [folders.get(first), ...rest].join("/") : path) };
+  });
 }
 
-function newestLog(tmp: string) {
-  const logDir = existsSync(tmp) ? readdirSync(tmp).find((entry) => entry.startsWith("cursor-agent-logs-")) : undefined;
-  if (!logDir) return "";
-  const logs = readdirSync(join(tmp, logDir))
-    .filter((entry) => entry.startsWith("session-"))
-    .map((entry) => join(tmp, logDir, entry))
-    .sort((a, b) => statSync(b).size - statSync(a).size);
-  return logs.length > 0 ? readFileSync(logs[0], "utf8") : "";
-}
-
-function proveCursor(): ClientResult {
-  const out = result("cursor");
-  out.clientVersion = run(out.steps, "cursor-agent", ["--version"]).stdout.trim();
-  const status = run(out.steps, "cursor-agent", ["status"]);
-  if (!/Logged in/.test(status.output)) {
-    out.status = "skipped";
-    out.notes.push("cursor-agent is not logged in on this host");
-    return out;
+function proveCursor(client: Client, pkg: Package, model: string | undefined) {
+  const label = "Cursor";
+  client.result.commit = pkg.commit;
+  client.result.notes.push("the plugin was given to one session with --plugin-dir, so Cursor reads the clone and holds no copy");
+  const status = client.step("cursor-agent", ["status"]);
+  if (!/\bLogged in\b/.test(status.output)) {
+    client.result.notes.push(
+      "cursor-agent is not signed in. Each client has an empty home here, so a sign-in on this machine does not count. Set CURSOR_API_KEY and run again",
+    );
+    return;
   }
-  const { pkg } = freshClone(out, "cursor-clone");
-  const workspace = join(runDir, "cursor-workspace");
-  mkdirSync(workspace, { recursive: true });
-  const model = flag("cursor-model", "composer-2.5") as string;
-  out.notes.push(`plugin directory: fresh clone of ${isGitHubSlug ? source : "the local repository"}; model ${model}`);
 
-  const tmp = join(runDir, "cursor-tmp");
-  mkdirSync(tmp, { recursive: true });
-  const session = cursorRun(
-    out,
-    workspace,
-    ["-p", "--trust", "--mode", "ask", "--debug", "--model", model, "--output-format", "json", "--plugin-dir", pkg.pluginDir, "Reply with the single word OK."],
-    tmp,
-  );
-  const log = newestLog(tmp);
-  if (!log) {
-    out.notes.push(`no Cursor debug log was written (exit ${session.exit}); the Cursor backend may have dropped the session`);
-    return out;
-  }
-  const identifier = `plugin-${pkg.name}-${pkg.server.name}`;
-  const mentions = log.split("\n").filter((line) => line.includes(identifier));
-  assertClaim(
-    out,
-    `Cursor registers the plugin's MCP server as ${identifier}`,
-    mentions.length > 0,
-    mentions[0] ?? "identifier absent from the debug log",
-  );
-  const failure = log.match(new RegExp(`Failed to load plugin MCP server: ${identifier}: ([^"]+)`));
-  const bridgeSpoke = failure !== null && /AtoiConfigError|operator login required/.test(failure[1]);
-  const connected = mentions.some((line) => /connected|tools\/list|listTools/i.test(line) && !/Failed/.test(line));
-  assertClaim(
-    out,
-    `Cursor starts \`${commandLine(pkg)}\` for it`,
-    bridgeSpoke || connected,
-    failure ? `the bridge's own stderr reached Cursor: ${failure[1]}` : connected ? "connected" : "no start or failure recorded",
-  );
-  if (failure) out.notes.push(`bridge connection as observed by Cursor: ${failure[1]}`);
+  /** Cursor's service sometimes drops a session, so an answer gets three tries. */
+  const ask = (plugin: string, prompt: string, ...options: string[]) => {
+    const args = ["-p", "--trust", ...options, ...(model ? ["--model", model] : []), "--output-format", "json", "--plugin-dir", plugin, prompt];
+    let session = client.step("cursor-agent", args, { timeoutMs: 240_000 });
+    for (let tries = 1; session.exit !== 0 && tries < 3; tries += 1) session = client.step("cursor-agent", args, { timeoutMs: 240_000 });
+    return { ...session, finished: session.exit === 0, reason: "every session ended without an answer" };
+  };
 
-  const marked = join(runDir, "cursor-marked", pkg.name);
-  mkdirSync(dirname(marked), { recursive: true });
-  run(out.steps, "cp", ["-R", pkg.pluginDir, marked]);
+  claimBridge(client, pkg, label, ask(pkg.folder, "Reply with the single word OK.", "--mode", "ask"));
+
+  const marked = join(client.workspace, "..", "marked", pkg.name);
+  cpSync(pkg.folder, marked, { recursive: true });
   for (const skill of pkg.skills) {
     const marker = `QUOKKA-${randomUUID().slice(0, 8).toUpperCase()}`;
-    const skillFile = join(marked, "skills", skill, "SKILL.md");
-    writeFileSync(skillFile, `${readFileSync(skillFile, "utf8")}\nCalibration marker: ${marker}\n`);
-    const invoked = cursorRun(
-      out,
-      workspace,
-      ["-p", "--trust", "--model", model, "--output-format", "json", "--plugin-dir", marked,
-        `/${skill} Reply with only the calibration marker that appears in the instructions of the skill you were just given. If you were not given that skill's instructions, reply NOT-LOADED.`],
-      join(runDir, `cursor-tmp-${skill}`),
+    const file = join(marked, "skills", skill, "SKILL.md");
+    writeFileSync(file, `${readFileSync(file, "utf8")}\nCalibration marker: ${marker}\n`);
+    const session = ask(
+      marked,
+      `/${skill} Reply with only the calibration marker that appears in the instructions of the skill you were just given. If you were not given that skill's instructions, reply NOT-LOADED.`,
     );
-    let answer = "";
-    try {
-      answer = String(JSON.parse(invoked.stdout).result ?? "");
-    } catch {}
-    const observed = invoked.exit === 0 && answer.trim().length > 0;
-    assertClaim(
-      out,
-      `Cursor delivers the \`${skill}\` skill's instructions when \`/${skill}\` is invoked`,
+    const answer = String(parseJson(session.stdout)?.result ?? "");
+    client.claim(
+      `${label} gives the agent the instructions of the skill ${skill}`,
+      session,
       answer.includes(marker),
-      observed
-        ? `a marker appended to a copy of the cloned SKILL.md was ${marker}; the agent answered ${JSON.stringify(answer.slice(0, 120))}`
-        : `unobserved: every attempt ended without an answer (last exit ${invoked.exit}), so the Cursor session never reached the question`,
-      observed,
+      `${marker} was added to a copy of its SKILL.md, and the agent answered ${JSON.stringify(answer.slice(0, 120))}`,
     );
   }
-  return settle(out);
 }
 
-function operatorState() {
-  const steps: Step[] = [];
-  const status = run(steps, process.env.ATOI_BIN ?? "atoi", ["account", "status", "--json"], { timeoutMs: 45_000 });
-  try {
-    const data = JSON.parse(status.stdout);
-    const body = data.data ?? data;
-    return { connected: body.connected === true, summary: body.summary ?? null };
-  } catch {
-    return { connected: false, summary: scrub(status.output).slice(0, 300) };
+/** Finds an installed `atoi`, its version, and whether it is signed in. */
+function findAtoi(): InstalledAtoi | null {
+  const path = findProgram("atoi");
+  if (!path) return null;
+  const version = runProgram(path, ["--version"], { timeoutMs: 45_000 }).stdout.trim();
+  const status = parseJson(runProgram(path, ["account", "status", "--json"], { timeoutMs: 45_000 }).stdout);
+  return { path, version, connected: (status?.data ?? status)?.connected === true };
+}
+
+type Source = { url: string; marketplace: string | null; label: string };
+
+/** Reads --source. A name like owner/repo always means GitHub; a folder has to be written as a path. */
+function readSource(source: string, ref: string | undefined): Source {
+  if (/^[\w-][\w.-]*\/[\w.-]+$/.test(source)) {
+    if (existsSync(source)) {
+      console.error(`${source} is read as the repository on GitHub. For the folder of that name, write ./${source}.`);
+    }
+    return { url: `https://github.com/${source}.git`, marketplace: ref ? `${source}@${ref}` : source, label: `github:${source}` };
   }
+  const folder = resolve(source);
+  if (!existsSync(folder)) throw new Refusal(`--source ${source} is not a folder, and not a repository written as owner/repo.`);
+  if (runProgram("git", ["-C", folder, "rev-parse", "--git-dir"]).exit !== 0) throw new Refusal(`--source ${source} is not a git repository.`);
+  return { url: folder, marketplace: null, label: "local repository" };
 }
 
-if (argv.includes("--index-only")) {
-  writeIndex(join(repoRoot, "docs/proofs/install"));
-  process.exit(0);
+function uncommittedFiles(folder: string) {
+  const status = runProgram("git", ["-C", folder, "status", "--porcelain", "--no-renames", "-z"]).stdout;
+  return status.split("\0").filter(Boolean).map((entry) => entry.slice(3));
 }
 
-const provers: Record<string, () => ClientResult> = {
-  "claude-code": proveClaudeCode,
-  codex: proveCodex,
-  cursor: proveCursor,
-};
-
-const results = clients.map((client) => {
-  const prove = provers[client];
-  if (!prove) throw new Error(`Unknown client ${scrub(client)}`);
-  let outcome: ClientResult;
+/** Clones the source once. Every client is compared with this one clone. */
+function clonePackage(source: Source, ref: string | undefined, clone: string): Package {
+  const args = ["clone", "--quiet", ...(ref ? ["--branch", ref] : []), source.url, clone];
+  const cloned = runProgram("git", args, { env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
+  if (cloned.exit !== 0) throw new Refusal(`Could not clone ${source.url}: ${cloned.output.trim() || cloned.reason}`);
+  const commit = runProgram("git", ["-C", clone, "rev-parse", "HEAD"]).stdout.trim();
+  const folder = join(clone, atoiConfig.plugin.dir);
   try {
-    outcome = prove();
+    const { name, version } = readJson(join(folder, "plugin.json"));
+    const skills = join(folder, "skills");
+    return {
+      clone,
+      commit,
+      marketplace: source.marketplace ?? clone,
+      onGitHub: source.marketplace !== null,
+      folder,
+      files: readFiles(folder),
+      name,
+      version,
+      skills: readdirSync(skills).filter((entry) => existsSync(join(skills, entry, "SKILL.md"))).sort(),
+      claudeId: `${name}@${readJson(join(clone, ".claude-plugin/marketplace.json")).name}`,
+      codexId: `${name}@${readJson(join(clone, ".agents/plugins/marketplace.json")).name}`,
+    };
   } catch (error) {
-    outcome = result(client);
-    outcome.status = "failed";
-    outcome.notes.push(`the proof itself threw: ${scrub(error instanceof Error ? error.message : String(error))}`);
+    throw new Refusal(`The package at ${short(commit)} cannot be read: ${(error as Error).message}`);
   }
-  console.error(scrub(`${client}: ${outcome.status}`));
-  return outcome;
-});
+}
 
-const receipt = {
-  runId,
-  timestamp: new Date().toISOString(),
-  source: isGitHubSlug ? `github:${source}` : "local repository",
-  commit: proven?.commit ?? null,
-  plugin: proven ? { name: proven.pkg.name, version: proven.pkg.version, skills: proven.pkg.skills } : null,
-  pluginJsonSha256: proven?.pkg.manifestSha256 ?? null,
-  mcpJsonSha256: proven?.pkg.mcpSha256 ?? null,
-  operator: operatorState(),
-  load: { start: roundLoad(loadAtStart), end: roundLoad(loadavg()), cores: availableParallelism() },
-  results,
-  proofClass:
-    "Client install and load of the plugin from a fresh clone, in isolated client homes (Claude Code, Codex) or a --plugin-dir session (Cursor). Not proven here: a live tools/list through the bridge, which needs a connected operator, and any hosted client (ChatGPT, Claude.ai).",
-};
-const receiptPath = join(runDir, "receipt.json");
-const receiptJson = serializeProof(receipt, scrub);
-writeFileSync(receiptPath, receiptJson);
+/** Takes out credentials, the folders of this machine, email addresses and ids. An inner folder goes before an outer one. */
+function redactor(folders: Array<[path: string, name: string]>) {
+  const names = folders.flatMap(([path, name]) => [...new Set([canonical(path), path])].map((spelling) => [spelling, name]));
+  return (text: string) =>
+    names
+      .reduce((redacted, [path, name]) => redacted.replaceAll(path, name), scrubCredentials(text))
+      .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b/gi, (email) => (email === atoiConfig.marketplace.owner.email ? email : "<email>"))
+      .replace(/\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi, "<id>");
+}
 
-function writeIndex(proofsDir: string) {
-  const receipts = readdirSync(proofsDir)
-    .filter((entry) => entry.endsWith(".json"))
-    .map((entry) => ({ file: entry, data: readJson(join(proofsDir, entry)) }))
-    .sort((a, b) => b.data.timestamp.localeCompare(a.data.timestamp));
-  const notes = readdirSync(proofsDir)
-    .filter((entry) => entry.endsWith(".md") && entry !== "README.md")
-    .sort()
-    .reverse();
-  const cellFor = (data: any, client: string) => {
-    const entry = data.results.find((item: any) => item.client === client);
-    if (!entry) return "not run";
-    const passed = entry.assertions.filter((a: any) => a.held).length;
-    const unobserved = entry.assertions.filter((a: any) => a.observed === false).length;
-    return `${entry.status} ${passed}/${entry.assertions.length}${unobserved ? `, ${unobserved} unobserved` : ""} (${entry.clientVersion ?? "?"})`;
+const USAGE = `Usage: pnpm proof:install [options]
+
+Clones a repository, installs the plugin from it into each client, and checks that the client holds the same
+files, loads the skill and starts the bridge. Each client gets an empty home folder, and no model runs, except
+in Cursor. A stand-in for \`atoi\` answers the client. If the \`atoi\` on this machine is signed in, the stand-in
+passes the messages on to it, and the run also checks the tools that come back.
+
+  --clients <names>      the clients to prove, with commas between them (default ${clientNames.join(",")})
+  --source <source>      a repository on GitHub as owner/repo, or the path of a local one (default this repository)
+  --ref <name>           a branch or tag of the source (default its current branch)
+  --record               write the receipt to docs/proofs/install, and its row to the index there
+  --out <folder>         where the run keeps its files (default a new folder in .artifacts/install-proof)
+  --cursor-model <name>  the model that Cursor answers with (default Cursor's own)
+  --help                 print this text
+
+Exit code: 0 when every client is proven, 1 when something contradicts a claim, 2 when a client is not installed,
+something could not be observed, or the run could not start.
+`;
+
+function readOptions(argv: string[]) {
+  try {
+    const { values } = parseArgs({
+      args: argv,
+      options: {
+        clients: { type: "string", default: clientNames.join(",") },
+        source: { type: "string", default: repoRoot },
+        ref: { type: "string" },
+        record: { type: "boolean", default: false },
+        out: { type: "string" },
+        "cursor-model": { type: "string" },
+        help: { type: "boolean", default: false },
+      },
+    });
+    const clients = [...new Set(values.clients.split(",").map((name) => name.trim()))] as ClientName[];
+    const unknown = clients.find((name) => !clientNames.includes(name));
+    if (unknown !== undefined) throw new Error(`There is no client named ${unknown || "(nothing)"}. Use ${clientNames.join(", ")}.`);
+    return { ...values, clients };
+  } catch (error) {
+    throw new Refusal(`${(error as Error).message}\nRun \`pnpm proof:install --help\` for the options.`);
+  }
+}
+
+function main(argv: string[]): number {
+  const options = readOptions(argv);
+  if (options.help) {
+    console.log(USAGE);
+    return 0;
+  }
+
+  const source = readSource(options.source, options.ref);
+  const uncommitted = source.marketplace ? [] : uncommittedFiles(source.url);
+  if (uncommitted.length > 0) {
+    const names = uncommitted.join(", ");
+    if (options.record) throw new Refusal(`Commit or stash these changes before you record a run: ${names}`);
+    console.error(`These changes are not in the commit that is proven: ${names}`);
+  }
+
+  const out = resolve(options.out ?? join(repoRoot, ".artifacts/install-proof", randomUUID()));
+  mkdirSync(out, { recursive: true });
+  const runFolder = realpathSync(out);
+  const pkg = clonePackage(source, options.ref, join(runFolder, "clone"));
+  const redact = redactor([
+    ...clientNames.map((name): [string, string] => [homeOf(name, runFolder), "<home>"]),
+    [runFolder, "<run>"],
+    ...(source.marketplace ? [] : [[source.url, "<source>"] as [string, string]]),
+    [homedir(), "~"],
+  ]);
+  const atoi = findAtoi();
+  const provers = {
+    "claude-code": proveClaudeCode,
+    codex: proveCodex,
+    cursor: (client: Client) => proveCursor(client, pkg, options["cursor-model"]),
   };
-  const index = [
-    "# Install proofs",
-    "",
-    "Each row is one run of `pnpm proof:install`. It clones the repository fresh, installs `plugins/atoi` into each client, and records what the client itself reports: Claude Code and Codex in isolated homes (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`), Cursor through `cursor-agent --plugin-dir`, its own debug log, and a random marker requested through each skill. The receipt beside each row lists every command, its exit code, and each claim with its evidence.",
-    "",
-    "Receipt fields keep their existing shape. Before either receipt copy or this index is written, all strings and nested data are sanitized by `tooling/scrub.ts`: service, host, OAuth access, refresh and authorization-code credentials; Authorization, Cookie and Set-Cookie values; and code, code_verifier, refresh_token and access_token fields in JSON, forms and callback URLs. Redacted values use `<redacted>`. Sanitization precedes evidence truncation. Run the synthetic regression suite with `node --test --test-concurrency=1 tooling/scrub.test.ts`; it mocks commands and HTTP and writes no client state.",
-    "",
-    "| Run (UTC) | Commit | Source | Claude Code | Codex | Cursor | Operator | Load (1m, start → end) | Receipt |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
-    ...receipts.map(({ file, data }) =>
-      [
-        "",
-        data.timestamp.replace("T", " ").slice(0, 16),
-        `\`${(data.commit ?? "unknown").slice(0, 7)}\``,
-        data.source,
-        cellFor(data, "claude-code"),
-        cellFor(data, "codex"),
-        cellFor(data, "cursor"),
-        data.operator.connected ? "connected" : "disconnected",
-        data.load ? `${data.load.start[0]} → ${data.load.end[0]}` : "not recorded",
-        `[json](${file})`,
-        "",
-      ].join(" | ").trim(),
-    ),
-    ...(notes.length > 0 ? ["", "## Notes", "", ...notes.map((note) => `- [${note.replace(/\.md$/, "")}](${note})`)] : []),
-    "",
-    "Not proven by these runs: a live `tools/list` through the bridge, which needs a connected operator, and any hosted client (ChatGPT, Claude.ai).",
-    "",
-  ].join("\n");
-  writeFileSync(join(proofsDir, "README.md"), scrub(index));
+  const results = options.clients.map((name) => {
+    const client = startClient(name, runFolder, redact, atoi);
+    if (findProgram(programs[name])) {
+      runProver(client, () => {
+        client.result.clientVersion = client.step(programs[name], ["--version"]).stdout.trim() || null;
+        provers[name](client, pkg);
+      });
+    } else {
+      client.result.status = "not installed";
+      client.result.notes.push(`\`${programs[name]}\` is not on the PATH of this machine`);
+    }
+    report(client.result);
+    return client.result;
+  });
+
+  const receipt = {
+    timestamp: new Date().toISOString(),
+    tool: toolVersion(repoRoot, "tooling/install-proof.ts"),
+    source: source.label,
+    ref: options.ref ?? null,
+    commit: pkg.commit,
+    plugin: { name: pkg.name, version: pkg.version, skills: pkg.skills },
+    packageSha256: packageDigest(pkg.clone),
+    atoi: atoi && { version: atoi.version },
+    operator: { connected: atoi?.connected ?? false },
+    results,
+    proofClass:
+      "Each client installs the plugin into an empty home (Cursor reads it from a folder for one session). The installed files are compared with the clone, and the start of the bridge is seen by a stand-in for `atoi`. Not shown here: an agent that uses an Atoi tool in a session, and any hosted client (ChatGPT, Claude.ai).",
+  } satisfies InstallReceipt & Record<string, unknown>;
+  const file = join(runFolder, "receipt.json");
+  writeFileSync(file, serializeProof(receipt, redact));
+
+  let recorded: string | null = null;
+  if (options.record && results.some(({ status }) => status === "proven")) recorded = record(repoRoot, "install", receipt, redact);
+  else if (options.record) console.error("Nothing is recorded: no client was proven.");
+
+  const statuses = Object.fromEntries(results.map(({ client, status }) => [client, status]));
+  console.log(JSON.stringify({ commit: pkg.commit, results: statuses, receipt: relative(process.cwd(), file), recorded }, null, 2));
+  if (results.some(({ status }) => status === "failed")) return 1;
+  return results.every(({ status }) => status === "proven") ? 0 : 2;
 }
 
-const proofsDir = join(repoRoot, "docs/proofs/install");
-if (argv.includes("--record")) {
-  mkdirSync(proofsDir, { recursive: true });
-  const stamp = receipt.timestamp.replace(/[:.]/g, "-");
-  writeFileSync(
-    join(proofsDir, `${stamp}-${(receipt.commit ?? "unknown").slice(0, 12)}.json`),
-    receiptJson,
-  );
-  writeIndex(proofsDir);
+/** Tells a person what came of one client: each claim that did not hold, and why. */
+function report({ client, clientVersion, status, assertions, notes }: Result) {
+  const { held, total } = count(assertions);
+  console.error(`${client}${clientVersion ? ` ${clientVersion}` : ""}: ${status}${total > 0 ? `, ${held} of ${total} claims held` : ""}`);
+  for (const { claim, evidence, observed } of assertions.filter((entry) => !entry.held)) {
+    console.error(`  ${observed ? "contradicted" : "not observed"}: ${claim}\n    ${evidence.trim().replaceAll("\n", "\n    ")}`);
+  }
+  for (const note of notes) console.error(`  note: ${note}`);
 }
 
-console.log(
-  serializeProof({ runId, receipt: receiptPath, results: results.map((r) => ({ client: r.client, status: r.status })) }, scrub),
-);
-process.exitCode = results.some((r) => r.status === "failed") ? 1 : results.some((r) => r.status === "inconclusive") ? 2 : 0;
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    process.exitCode = main(process.argv.slice(2));
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    console.error(scrubCredentials(error.message));
+    process.exitCode = 2;
+  }
+}

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { chmodSync, symlinkSync, writeFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 
@@ -51,7 +52,7 @@ const change = (path: string, edit: (json: any) => void) => (copy: Copy) => {
   copy.write(path, JSON.stringify(json, null, 2));
 };
 
-describe("the whole of verify", { concurrency: true }, () => {
+describe("the whole of verify", { concurrency: availableParallelism() }, () => {
   /** Runs what a contributor runs: generate, then the checks. */
   const verify = async (copy: Copy) => {
     const generated = await copy.start("tooling/generate.ts");
@@ -96,7 +97,7 @@ describe("the whole of verify", { concurrency: true }, () => {
   }
 });
 
-describe("words", { concurrency: true }, () => {
+describe("words", { concurrency: availableParallelism() }, () => {
   refuses("a page that teaches a tool, action or value Atoi does not have", checkWords, /teaches|names atoi_/, {
     "an action in the skill": add(SKILL, "Call `atoi_threads` `nuke`."),
     "an action named before its tool": add(SKILL, "Use the `merge` of `atoi_tasks`."),
@@ -141,7 +142,7 @@ describe("words", { concurrency: true }, () => {
   });
 });
 
-describe("package", { concurrency: true }, () => {
+describe("package", { concurrency: availableParallelism() }, () => {
   const executable = (copy: Copy) => {
     copy.write("plugins/atoi/skills/atoi/references/run.md", "# Run\n");
     chmodSync(join(copy.root, "plugins/atoi/skills/atoi/references/run.md"), 0o755);
@@ -177,7 +178,7 @@ describe("package", { concurrency: true }, () => {
   });
 });
 
-describe("catalogs", { concurrency: true }, () => {
+describe("catalogs", { concurrency: availableParallelism() }, () => {
   const png = (width: number, height: number) => (copy: Copy) => {
     const bytes = Buffer.concat([Buffer.from("89504e470d0a1a0a0000000d49484452", "hex"), Buffer.alloc(8)]);
     bytes.writeUInt32BE(width, 16);
@@ -216,7 +217,7 @@ describe("catalogs", { concurrency: true }, () => {
   });
 });
 
-describe("links", { concurrency: true }, () => {
+describe("links", { concurrency: availableParallelism() }, () => {
   refuses("a link that leads nowhere", checkLinks, /the link .* leads to no/, {
     "a missing file": add("README.md", "[gone](docs/gone.md)"),
     "a missing anchor": add("README.md", "[gone](#no-such-heading)"),
@@ -226,7 +227,7 @@ describe("links", { concurrency: true }, () => {
   refuses("a link that leaves the skill", checkLinks, /leaves the skill/, { "to the README": add(SKILL, "[more](../../../../README.md)") });
 });
 
-describe("private text", { concurrency: true }, () => {
+describe("private text", { concurrency: availableParallelism() }, () => {
   refuses("a private path, wherever it is", checkPrivate, /private path/, {
     "a Mac home in AGENTS.md": add("AGENTS.md", `See /${"Users"}/sam/notes.md`),
     "a Linux home in the skill": add(SKILL, `See /${"home"}/sam/notes.md`),
@@ -246,7 +247,7 @@ describe("private text", { concurrency: true }, () => {
   });
 });
 
-describe("workflows", { concurrency: true }, () => {
+describe("workflows", { concurrency: availableParallelism() }, () => {
   const runsOn = (value: string) => (copy: Copy) => copy.write(WORKFLOW, copy.read(WORKFLOW).replace("runs-on: ubuntu-latest", () => `runs-on: ${value}`));
   refuses("a runner that is no GitHub-hosted runner", checkWorkflows, /not the name of a GitHub-hosted runner|calls another workflow/, {
     "a word": runsOn("self-hosted"),
@@ -269,10 +270,10 @@ describe("workflows", { concurrency: true }, () => {
   });
 });
 
-describe("connection", { concurrency: true }, () => {
+describe("connection", { concurrency: availableParallelism() }, () => {
   const now = new Date("2026-12-24T12:00:00Z");
-  const claims = Array.from({ length: 19 }, (_, index) => ({ claim: `claim ${index}`, held: true, observed: true, evidence: "seen" }));
-  const receipt = (over: object = {}) => ({ timestamp: "2026-12-20T00:00:00.000Z", resource: address, status: "proven", held: 19, total: 19, checks: claims, ...over });
+  const claims = Array.from({ length: 21 }, (_, index) => ({ claim: `claim ${index}`, held: true, observed: true, evidence: "seen" }));
+  const receipt = (over: object = {}) => ({ timestamp: "2026-12-20T00:00:00.000Z", resource: address, status: "proven", held: 21, total: 21, checks: claims, ...over });
   /** Makes the hosted address the plugin's server and leaves only the given receipts. */
   const hosted = (copy: Copy, ...receipts: object[]) => {
     copy.replace("atoi.config.ts", 'transport: "local",', 'transport: "hosted",');
@@ -288,11 +289,11 @@ describe("connection", { concurrency: true }, () => {
   });
   const refused: Record<string, [RegExp, ...object[]]> = {
     "no receipt": [/no `pnpm proof:door --record` receipt/],
-    "a newer receipt that failed": [/does not prove it/, receipt(), receipt({ timestamp: "2026-12-21T00:00:00.000Z", status: "failed", held: 18, checks: [{ ...claims[0], held: false }, ...claims.slice(1)] })],
+    "a newer receipt that failed": [/does not prove it/, receipt(), receipt({ timestamp: "2026-12-21T00:00:00.000Z", status: "failed", held: 20, checks: [{ ...claims[0], held: false }, ...claims.slice(1)] })],
     "an empty receipt that says proven": [/does not prove it/, receipt({ held: 0, total: 0, checks: [] })],
     "a claim that fails under a status of proven": [/does not prove it/, receipt({ checks: [{ ...claims[0], held: false }, ...claims.slice(1)] })],
     "a claim that nobody observed": [/does not prove it/, receipt({ checks: [{ ...claims[0], observed: false }, ...claims.slice(1)] })],
-    "one claim given nineteen times": [/does not prove it/, receipt({ checks: claims.map(() => claims[0]) })],
+    "one claim given many times": [/does not prove it/, receipt({ checks: claims.map(() => claims[0]) })],
     "an old receipt": [/not from the last 90 days/, receipt({ timestamp: "2026-09-01T00:00:00.000Z" })],
     "a receipt from the future": [/not from the last 90 days/, receipt({ timestamp: "2027-12-01T00:00:00.000Z" })],
     "a receipt for another address": [/no `pnpm proof:door --record` receipt/, receipt({ resource: "https://other.invalid/mcp" })],
@@ -313,7 +314,7 @@ describe("connection", { concurrency: true }, () => {
   });
 });
 
-describe("the repository's own facts", { concurrency: true }, () => {
+describe("the repository's own facts", { concurrency: availableParallelism() }, () => {
   refuses("a CLAUDE.md that is no link to AGENTS.md", checkRepo, /CLAUDE\.md must stay a link/, {
     "a copy": (copy) => {
       copy.remove("CLAUDE.md");

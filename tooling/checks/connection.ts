@@ -1,6 +1,7 @@
 import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
+import { count, settle, type DoorReceipt } from "../receipts.ts";
 import { lineOf, readJson, readText, refuse } from "./files.ts";
 
 type Json = Record<string, any>;
@@ -9,7 +10,7 @@ const DOOR_PROOFS = "docs/proofs/door";
 /** A proof of the hosted address says what was true that day. After this many days it has to be run again. */
 const DAYS_VALID = 90;
 /** How many claims `pnpm proof:door` makes. A receipt with fewer comes from an older or a cut-down proof. */
-const CLAIMS = 19;
+const CLAIMS = 21;
 
 /**
  * The plugin starts the local bridge, or connects to the hosted address. The second needs a
@@ -36,14 +37,15 @@ export function checkConnection(root: string, address: string, now = new Date())
   const folder = join(root, DOOR_PROOFS);
   const receipts = (lstatSync(folder, { throwIfNoEntry: false }) ? readdirSync(folder) : [])
     .filter((file) => file.endsWith(".json"))
-    .map((file) => readJson(root, `${DOOR_PROOFS}/${file}`) as Json)
+    .map((file) => readJson(root, `${DOOR_PROOFS}/${file}`) as DoorReceipt)
     .filter((receipt) => receipt.resource === server.url)
     .sort((one, other) => Date.parse(other.timestamp) - Date.parse(one.timestamp));
   const newest = receipts[0] ?? fail("no `pnpm proof:door --record` receipt covers that address");
-  const claims: Json[] = Array.isArray(newest.checks) ? newest.checks : [];
-  const held = claims.filter((claim) => claim.held === true && claim.observed === true);
-  if (newest.status !== "proven" || held.length !== claims.length || new Set(claims.map(({ claim }) => claim)).size < CLAIMS || newest.held !== held.length || newest.total !== claims.length) {
-    fail(`its newest receipt, of ${newest.timestamp}, does not prove it: ${held.length} of ${Math.max(claims.length, CLAIMS)} claims hold`);
+  const claims = newest.checks ?? [];
+  const { held, total } = count(claims);
+  const observed = claims.every((claim) => claim.observed === true);
+  if (newest.status !== "proven" || settle(claims) !== "proven" || !observed || new Set(claims.map(({ claim }) => claim)).size < CLAIMS || newest.held !== held || newest.total !== total) {
+    fail(`its newest receipt, of ${newest.timestamp}, does not prove it: ${held} of the ${CLAIMS} claims hold`);
   }
   const days = (now.getTime() - Date.parse(newest.timestamp)) / 86_400_000;
   if (!(days >= 0 && days <= DAYS_VALID)) fail(`its newest receipt, of ${newest.timestamp}, is not from the last ${DAYS_VALID} days`);

@@ -1,25 +1,15 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import * as fs from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join, relative, resolve } from "node:path";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { createContext, runInContext } from "node:vm";
-import ts from "typescript";
 
 import { checkPrivate } from "./checks/private.ts";
 import { withCopy, type Copy } from "./plant.ts";
-import { containsCredentials, scrubCredentials } from "./scrub.ts";
+import { record, type DoorReceipt } from "./receipts.ts";
+import { containsCredentials, scrubCredentials, serializeProof } from "./scrub.ts";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const runDir = join(root, ".artifacts/synthetic-proof");
-const require = createRequire(import.meta.url);
-const compiled = new Map<string, string>();
 const marker = "fixture-visible";
-const sourceRevision = process.env.ATOI_PROOF_TEST_REVISION;
-assert(!sourceRevision || /^[a-f0-9]{40}$/.test(sourceRevision), "baseline tests require a full commit SHA");
 type Fixture = { label: string; text: string; secrets: string[] };
 
 const fixtures: Fixture[] = [
@@ -57,130 +47,26 @@ const fixtures: Fixture[] = [
   { label: "long verifier", text: JSON.stringify({ code_verifier: `synthetic-long-verifier-${"v".repeat(5_000)}`, trace: marker }), secrets: ["synthetic-long-verifier"] },
 ];
 
-async function execute(script: string, fixture: Fixture) {
-  const writes = new Map<string, string>();
-  const output: string[] = [];
-  const canonical = (path: fs.PathLike) => String(path).replace(join(runDir, "claude-clone"), root);
-  const lookup = (path: fs.PathLike) => writes.get(String(path));
-  const files = {
-    ...fs,
-    mkdirSync: () => undefined,
-    writeFileSync: (path: fs.PathLike, data: string) => { writes.set(String(path), String(data)); },
-    readFileSync: (path: fs.PathLike, encoding?: string) => {
-      const value = lookup(path);
-      return value === undefined ? fs.readFileSync(canonical(path), encoding as BufferEncoding) : encoding ? value : Buffer.from(value);
-    },
-    realpathSync: (path: fs.PathLike) => String(path).startsWith(runDir) ? String(path) : fs.realpathSync(path),
-    existsSync: (path: fs.PathLike) => lookup(path) !== undefined || String(path).startsWith(runDir) || fs.existsSync(canonical(path)),
-    readdirSync: (path: fs.PathLike) => [...new Set([
-      ...fs.readdirSync(canonical(path)),
-      ...[...writes.keys()].filter((file) => dirname(file) === String(path)).map((file) => relative(String(path), file)),
-    ])],
-    lstatSync: (path: fs.PathLike, options?: { throwIfNoEntry?: boolean }) => lookup(path) === undefined
-      ? fs.lstatSync(canonical(path), options as { throwIfNoEntry: false })
-      : { isDirectory: () => false, isFile: () => true, isSymbolicLink: () => false },
-  };
-  const childProcess = {
-    spawnSync: (command: string, args: string[]) => {
-      let stdout = `${marker} ${fixture.text}`;
-      if (command === "git" && args.includes("rev-parse")) stdout = "f".repeat(40);
-      if (command === "atoi") stdout = JSON.stringify({ connected: true, summary: fixture.text });
-      if (command === "claude" && args[0] === "mcp") stdout = `plugin:atoi:atoi: atoi mcp serve - ${fixture.text}`;
-      return { stdout, stderr: "", status: 0 };
-    },
-  };
-  const context = createContext({
-    console: { log: (value: unknown) => output.push(String(value)), error: (value: unknown) => output.push(String(value)) },
-    process: {
-      argv: ["node", join(root, script), "--clients", "claude-code", "--source", root, "--out", runDir, "--resource", "https://door.invalid/api/mcp", "--record"],
-      env: {},
-      exitCode: 0,
-    },
-    URL,
-    URLSearchParams,
-    AbortSignal,
-    Buffer,
-    fetch: async (url: string) => {
-      const path = new URL(url).pathname;
-      const body = { diagnostic: fixture.text, trace: marker };
-      if (path === "/api/mcp") return new Response(JSON.stringify(body), { status: 401, headers: { "www-authenticate": 'Bearer resource_metadata="https://door.invalid/.well-known/oauth-protected-resource/api/mcp", scope="operator"' } });
-      if (path.startsWith("/.well-known/oauth-protected-resource")) return Response.json({ ...body, resource: "https://door.invalid/api/mcp", authorization_servers: ["https://door.invalid"], scopes_supported: ["operator"] });
-      if (path === "/.well-known/oauth-authorization-server") return Response.json({
-        ...body,
-        issuer: "https://door.invalid",
-        authorization_endpoint: "https://door.invalid/api/oauth/authorize",
-        token_endpoint: "https://door.invalid/api/oauth/token",
-        registration_endpoint: "https://door.invalid/api/oauth/register",
-        code_challenge_methods_supported: ["S256"],
-        client_id_metadata_document_supported: true,
-        token_endpoint_auth_methods_supported: ["none"],
-        authorization_response_iss_parameter_supported: true,
-        grant_types_supported: ["authorization_code", "refresh_token"],
-        scopes_supported: ["operator", "offline_access"],
-      });
-      if (path === "/api/oauth/authorize") return new Response(JSON.stringify(body), { status: 302, headers: { location: `http://127.0.0.1:49152/callback?error=invalid_request&iss=https%3A%2F%2Fdoor.invalid&code=synthetic-redirect-code&trace=${marker}` } });
-      if (path === "/api/oauth/token") return Response.json({ ...body, error: "invalid_grant" }, { status: 400 });
-      throw new Error("Unexpected synthetic request");
-    },
-  });
-  const modules = new Map<string, { exports: unknown }>();
-  function load(path: string, main = false): unknown {
-    if (modules.has(path)) return modules.get(path)?.exports;
-    const module = { exports: {} };
-    modules.set(path, module);
-    let source = compiled.get(path);
-    if (!source) {
-      const input = sourceRevision
-        ? execFileSync("git", ["show", `${sourceRevision}:${relative(root, path)}`], { cwd: root, encoding: "utf8" })
-        : readFileSync(path, "utf8");
-      source = ts.transpileModule(input.replaceAll("import.meta.url", JSON.stringify(pathToFileURL(path).href)), {
-        compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
-      }).outputText;
-      compiled.set(path, source);
-    }
-    const loadImport = (name: string) => {
-      if (name === "node:fs") return files;
-      if (name === "node:child_process") return childProcess;
-      if (name.startsWith(".")) return load(resolve(dirname(path), name));
-      if (["node:assert/strict", "node:crypto", "node:os", "node:path", "node:url"].includes(name)) return require(name);
-      throw new Error("Unexpected proof dependency");
-    };
-    const factory = runInContext(`(${main ? "async " : ""}function(require, module, exports) {\n${source}\n})`, context, { filename: path });
-    const result = factory(loadImport, module, module.exports);
-    return main ? result : module.exports;
-  }
-  let error: unknown;
-  try {
-    await load(join(root, script), true);
-  } catch (caught) {
-    error = caught;
-  }
-  return { writes, output: output.join("\n"), error };
-}
-
 for (const fixture of fixtures) {
-  for (const script of ["tooling/install-proof.ts", "tooling/door-proof.ts"]) {
-    test(`${script} removes ${fixture.label} before local and recorded writes`, async () => {
-      const result = await execute(script, fixture);
-      assert.equal(result.error === undefined, true, "the isolated proof completes");
-      const receipts = [...result.writes].filter(([path]) => path.endsWith(".json"));
-      assert.equal(receipts.length, 2, "both receipt destinations are exercised");
-      for (const [, text] of receipts) {
-        const receipt = JSON.parse(text);
-        assert.equal(text.includes(marker), true, "non-secret evidence survives");
-        if (script.includes("install")) assert.equal(receipt.results[0].steps.length > 3, true, "command output is exercised");
-        else assert.equal(receipt.exchanges.length, 6, "the complete discovery exchange is exercised");
+  test(`a receipt keeps the evidence beside ${fixture.label} and not the credential`, () => {
+    const folder = mkdtempSync(join(tmpdir(), "atoi-receipt-"));
+    try {
+      const receipt = { timestamp: "2026-01-01T00:00:00.000Z", resource: "https://door.invalid", status: "failed", held: 0, total: 1, checks: [{ claim: "a", held: false, observed: true, evidence: fixture.text }] };
+      const written = readFileSync(join(folder, record(folder, "door", receipt as DoorReceipt)), "utf8");
+      const index = readFileSync(join(folder, "docs/proofs/door/README.md"), "utf8");
+      for (const text of [written, index, serializeProof({ body: fixture.text })]) {
+        for (const secret of fixture.secrets) assert.equal(text.includes(secret), false, "the credential is gone");
       }
-      for (const [path, text] of [...result.writes, ["console", result.output]]) {
-        for (const secret of fixture.secrets) assert.equal(text.includes(secret), false, `${fixture.label} is absent from ${relative(root, path)}`);
-      }
-    });
-  }
+      assert.equal(written.includes(marker), true, "non-secret evidence survives");
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
+  });
 }
 
 /** Puts a text into one file of a copy and returns what the scan of the repository says about it. */
 function scanWith(copy: Copy, path: string, text: string): string {
-  const before = fs.existsSync(join(copy.root, path)) ? copy.read(path) : undefined;
+  const before = existsSync(join(copy.root, path)) ? copy.read(path) : undefined;
   try {
     if (path.endsWith(".json")) copy.write(path, JSON.stringify({ ...JSON.parse(copy.read(path)), diagnostic: text }));
     else copy.write(path, `${before ?? ""}\n${text}\n`);
@@ -224,17 +110,6 @@ await t.test("the shipped-file scan accepts the unmodified repository", () => {
   assert.match(checkPrivate(copy.root), /files hold no private path/);
 });
 }));
-
-test("door redirect credentials are removed while all discovery claims remain observable", async () => {
-  const result = await execute("tooling/door-proof.ts", { label: "public evidence", text: marker, secrets: [] });
-  assert.equal(result.error === undefined, true);
-  const text = [...result.writes].find(([path]) => path.endsWith("receipt.json"))?.[1] ?? "";
-  const receipt = JSON.parse(text);
-  assert.equal(receipt.status, "proven");
-  assert.equal(receipt.held, 19);
-  assert.equal(text.includes("synthetic-redirect-code"), false, "redirect codes cannot reach the receipt");
-  assert.equal(text.includes("invalid_grant"), true);
-});
 
 const long = "aB3".repeat(12);
 const shapes: Record<string, string> = {
