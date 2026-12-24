@@ -45,7 +45,7 @@ In particular:
 - Every item in [ITEMS.md](ITEMS.md) that can be settled here is verified by someone who did not build it.
 - `pnpm verify` runs every test, takes less than a minute, and fails for each recorded mistake.
 - Claude Code and Codex install the branch from GitHub, load the skill and start the bridge.
-- Fresh agents, given only the installed skill, pass every case in `evals/` against a simulated Atoi.
+- Fresh agents, given only the installed skill, pass every case in `tooling/evals/` against a simulated Atoi.
 - What is left needs a signed-in account, a machine with Cursor, a merge or a decision, and each has its prepared step.
 
 ## Deliberately out
