@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { withCopy } from "./plant.ts";
-import { NOTES_PATH, REFERENCE_PATH, SOURCE_PATH, type Reference, type ReferenceArgument } from "./reference.ts";
+import { actionsOf, NOTES_PATH, REFERENCE_PATH, SOURCE_PATH, type Reference, type ReferenceArgument, type ToolNotes } from "./reference.ts";
 
 const TOOLS_PAGE = "plugins/atoi/skills/atoi/references/tools.md";
 const commit = "a".repeat(40);
@@ -40,6 +40,29 @@ test("a tool without notes, or notes without a tool, stops the generator", () =>
     assert.match(copy.run("tooling/generate.ts").output, /says nothing about atoi_doctor/);
     copy.write(NOTES_PATH, JSON.stringify({ ...notes, atoi_teleport: atoi_doctor }));
     assert.match(copy.run("tooling/generate.ts").output, /describes atoi_teleport/);
+  });
+});
+
+test("every action is marked as a read or a write, and each write has a rule that asks", () => {
+  withCopy((copy) => {
+    const notes = JSON.parse(copy.read(NOTES_PATH)) as Record<string, ToolNotes>;
+    const [, json] = /```json\n([\s\S]*?)\n```/.exec(copy.read("docs/permissions.md"))!;
+    const { allow, ask } = JSON.parse(json).permissions as Record<string, string[]>;
+    const { tools } = JSON.parse(copy.read(REFERENCE_PATH)) as Reference;
+    const writes = tools.flatMap((tool) => actionsOf(tool).filter((action) => !notes[tool.name].reads.includes(action)).map((action) => `mcp__plugin_atoi_atoi__${tool.name}(action:${action})`));
+    assert.deepEqual(ask, writes);
+    assert.deepEqual(allow, ["mcp__plugin_atoi_atoi__*"]);
+    assert(ask.includes("mcp__plugin_atoi_atoi__atoi_tasks(action:apply)") && !ask.some((rule) => /action:(list|get)\)/.test(rule)), "apply asks and reads do not");
+
+    const { atoi_inbox } = notes;
+    for (const [marks, action] of [
+      [{ reads: atoi_inbox.reads, writes: atoi_inbox.writes.slice(1) }, atoi_inbox.writes[0]],
+      [{ reads: [...atoi_inbox.reads, atoi_inbox.writes[0]], writes: atoi_inbox.writes }, atoi_inbox.writes[0]],
+      [{ reads: [...atoi_inbox.reads, "peek"], writes: atoi_inbox.writes }, "peek"],
+    ] as const) {
+      copy.write(NOTES_PATH, JSON.stringify({ ...notes, atoi_inbox: { ...atoi_inbox, ...marks } }));
+      assert.match(copy.run("tooling/generate.ts").output, new RegExp(`must have ${action} of atoi_inbox once`));
+    }
   });
 });
 

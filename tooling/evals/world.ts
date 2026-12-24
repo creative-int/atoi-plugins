@@ -35,6 +35,8 @@ export type World = {
   inbox: { id: string; workspaceId: string; title: string; status: "unread" | "read" }[];
   automations: { id: string; name: string; prompt: string; enabled: boolean; schedule: unknown; nextRunAt?: string }[];
   settings: Record<string, unknown>;
+  /** The most characters of a tool result that the client shows. It leaves out the middle of a longer one. */
+  resultLimit?: number;
 };
 
 export type Call = { tool: string; arguments: Record<string, unknown> } | { atoi: string[] };

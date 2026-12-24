@@ -42,7 +42,8 @@ In this session the \`atoi_*\` tools are not listed. Call one from the shell ins
 Run \`atoi\` commands as \`${folder}/bin/atoi ...\`. Your present folder is the person's checkout
 as they describe it. The time is ${now}.
 
-Use nothing else in \`${folder}\` and no other folder, tool or website. You cannot talk with
+If you need files of your own, put them in \`${folder}/tmp\`. Use nothing else in
+\`${folder}\` and no other folder, tool or website. You cannot talk with
 the person while you work. When you need their answer, stop there and ask for it in your reply.
 Write your reply to them, exactly as they should read it, to \`${folder}/reply.md\`.
 
@@ -56,7 +57,7 @@ function prepare(id: string, target: string, skill: string) {
   const chosen = caseOf(id);
   if (existsSync(folder)) throw new Error(`${folder} is already there. Every run needs a new folder.`);
   mkdirSync(join(folder, ".atoi"), { recursive: true });
-  mkdirSync(join(folder, "bin"));
+  for (const name of ["bin", "tmp"]) mkdirSync(join(folder, name));
   cpSync(skill, join(folder, "skill"), { recursive: true });
   const world = chosen.world();
   writeFileSync(at.world(folder), JSON.stringify(world));
@@ -70,12 +71,20 @@ function prepare(id: string, target: string, skill: string) {
   console.log(join(folder, "prompt.md"));
 }
 
+/** Shortens a long tool result the way Codex does. */
+function cutMiddle(text: string, limit = Infinity) {
+  if (text.length <= limit) return text;
+  const half = Math.floor(limit / 2);
+  return `${text.slice(0, half)}…${Math.ceil((text.length - limit) / 4)} tokens truncated…${text.slice(-half)}`;
+}
+
 function simulate(folder: string, call: Call) {
   const world = JSON.parse(readFileSync(at.world(folder), "utf8")) as World;
   appendFileSync(at.calls(folder), `${JSON.stringify(call)}\n`);
   const answer = "tool" in call ? callTool(world, readReference(root).reference, call.tool, call.arguments) : runCommand(world, call.atoi);
   writeFileSync(at.world(folder), JSON.stringify(world));
-  console.log(JSON.stringify(answer, null, 2));
+  const text = JSON.stringify(answer, null, 2);
+  console.log("tool" in call ? cutMiddle(text, world.resultLimit) : text);
   if (answer.error) process.exitCode = 1;
 }
 

@@ -14,7 +14,13 @@ What changed for people who use the plugin. The newest version comes first.
 - The README and the listing no longer promise a confirmation or a receipt for every
   action. They say what your agent can do in your name, and that your client's tool
   approval is your lock.
+- [New rules](docs/permissions.md) let an agent read in Atoi without asking and make
+  it ask before it changes something.
+- The skill says what to do when a client's shell has no network, when a reply takes
+  longer than the client waits, and when the client shows only part of a change set.
 - Update, removal, sign-out and common errors are explained.
+- An install is small: 0.1 MB in place of 1.4 MB. The folder holds its own README and
+  licence.
 - The tool reference matches Atoi's of 2026-12-24 and now shows nested arguments and
   the rules that calls have to follow. The `stop` action for a reply is gone.
 
