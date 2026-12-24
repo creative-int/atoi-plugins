@@ -64,10 +64,10 @@
     "reads": [
       "list",
       "get",
-      "resolve",
       "timings"
     ],
     "writes": [
+      "resolve",
       "send",
       "reply",
       "steer",
@@ -81,6 +81,8 @@
       "unpin"
     ],
     "rules": [
+      "`get` needs `thread_id` or `workspace_id`. `resolve` returns the Thread of a Workspace and creates it if there is none. In a Workspace where nobody has written yet, Atoi's agent may then write the first message.",
+      "Never repeat a `steer`, not even with the same `delivery_id`. The second call ends the reply that the first one started.",
       "`request_id` names an approval from the `decisions` list. No action here answers a question from the `asks` list.",
       "`timings` needs `thread_id` or `workspace_id`.",
       "`launch` refuses `confirmation`."
@@ -187,7 +189,7 @@
     "rules": []
   },
   "atoi_skills": {
-    "plain": "List Atoi's own skills, and turn one on or off or remove it",
+    "plain": "List the skills in your Atoi account, and turn one on or off or remove it",
     "reads": [
       "list",
       "get"
@@ -197,7 +199,9 @@
       "disable",
       "remove"
     ],
-    "rules": []
+    "rules": [
+      "Skills that come with Atoi or with a plugin cannot be removed, only turned off. `remove` answers `forbidden` for them."
+    ]
   },
   "atoi_plugins": {
     "plain": "List Atoi's own plugins, and install one, turn it on or off or remove it",

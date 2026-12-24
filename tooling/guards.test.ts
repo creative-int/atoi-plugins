@@ -111,9 +111,11 @@ describe("words", { concurrency: availableParallelism() }, () => {
   refuses("a page that names an unknown Task state", checkWords, /no Task state/, {
     "in a table": add(SKILL, "| `paused` | Wait |"),
     "in a sentence": add(WORK, "Then its status is `canceled`."),
+    "a word that another answer uses": swap(SKILL, "`status` is `needs-you`, `done` or", "`status` is `completed`, `done` or"),
   });
   refuses("an argument the tool does not declare", checkWords, /an argument the tool does not declare/, {
     "in a sentence": add(SKILL, "Call `atoi_inbox` `list` with the `workspace_id`."),
+    "in a sentence with another tool that has it": add(SKILL, "Call `atoi_inbox` `list` with a `workspace_id`, then `atoi_threads` `get`."),
     "in an example": add(SKILL, 'Call `atoi_inbox` with `{"action": "list", "workspace_id": "w"}`.'),
     "in the notes": swap(NOTES, "Every action except `list` needs `item_id`.", "Every action except `list` needs `task_id`."),
   });
@@ -217,6 +219,13 @@ describe("catalogs", { concurrency: availableParallelism() }, () => {
   });
   refuses("a change that breaks the CLI contract", checkCatalogs, /CLI contract/, {
     "another name in server.json": change("server.json", (json) => (json.name = "io.github.creative-int/other")),
+    "another repository": change("server.json", (json) => (json.repository.url = "https://github.com/creative-int/other")),
+    "another author": change(MANIFEST, (json) => (json.author.name = "Atoi")),
+    "another name for the plugin": (copy) => {
+      for (const path of [MANIFEST, CLAUDE, CODEX, ".cursor-plugin/marketplace.json"]) {
+        change(path, (json) => ((json.plugins?.[0] ?? json).name = "atoi-other"))(copy);
+      }
+    },
     "a file the CLI reads": (copy) => copy.remove("plugins/atoi/mcp.json"),
   });
 });

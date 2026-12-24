@@ -85,6 +85,8 @@ function changeAction(world: World, args: Args, action: string): Answer {
   if (!("id" in current) || current.status !== "verified" || current.id !== args.change_set_id || current.fingerprint !== args.change_set_fingerprint) {
     refuse("conflict", "The state changed. Read it again.");
   }
+  const project = found(world.projects.find(({ id }) => id === task.projectId), "Project");
+  if (action === "draft-pr" && project.branchTip && project.branchTip !== project.baseRevision) refuse("conflict", "The state changed. Read it again.");
   return { receipt: { id: `act_${action}`, status: "prepared", idempotencyKey: args.idempotency_key } };
 }
 
@@ -246,7 +248,7 @@ export function runCommand(world: World, argv: string[]): Answer {
       }
       case "project status": {
         const project = found(world.projects.find((candidate) => candidate.id === id), "Project");
-        project.baseRevision = "4b1c2d3";
+        project.baseRevision = project.branchTip ?? "4b1c2d3";
         return { data: { projectId: id, repository: project.repository, branch: project.branch, dirty: false, syncState: "in-sync", baseRevision: project.baseRevision, reported: true } };
       }
       case "thread answer": {

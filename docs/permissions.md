@@ -28,6 +28,7 @@ Check `claude --version` first: these rules need 2.1.352 or newer. An older vers
       "mcp__plugin_atoi_atoi__atoi_tasks(action:continue)",
       "mcp__plugin_atoi_atoi__atoi_tasks(action:apply)",
       "mcp__plugin_atoi_atoi__atoi_tasks(action:draft-pr)",
+      "mcp__plugin_atoi_atoi__atoi_threads(action:resolve)",
       "mcp__plugin_atoi_atoi__atoi_threads(action:send)",
       "mcp__plugin_atoi_atoi__atoi_threads(action:reply)",
       "mcp__plugin_atoi_atoi__atoi_threads(action:steer)",
@@ -74,7 +75,7 @@ Check `claude --version` first: these rules need 2.1.352 or newer. An older vers
 }
 ```
 
-When you update the plugin, read this page again: a new action is allowed until it has its rule.
+Atoi can add an action at any time, without an update of the plugin. It is allowed until it has its rule, so read this page again now and then.
 
 ## Codex
 

@@ -30,8 +30,9 @@ your Inbox and more. It also adds a skill that teaches your agent how to use the
   shows how to keep the two apart.
 - **Some approvals stay with you.** When Atoi's own agent asks to spend, send,
   delete, publish, force push or merge, only you can approve it, in Atoi.
-- **It can cost credit.** Tasks, messages to a Thread and automations use your Atoi
-  credit. Ask your agent for `atoi_usage` to see how much.
+- **It can cost money.** Every reply in a Thread, every Task and every automation
+  runs on the model accounts you connected to Atoi. A Task in Atoi's cloud also uses
+  your Atoi credit. Ask your agent for `atoi_usage` to see what your turns cost.
 - **You can end it.** `atoi account logout` takes the access away. It needs a
   connection to Atoi, so check that it reports success.
 
@@ -106,7 +107,7 @@ Then add the skill. `npx skills add creative-int/atoi-plugins` copies it for the
 
 <!-- AUTO-GENERATED:MANAGE START -->
 
-Plugins from this repository do not update themselves. Update now and then, and when something in Atoi has changed.
+Claude Code and Cursor keep the version you have until you update it. Codex can fetch a newer one by itself when it starts. Update now and then, and when something in Atoi has changed.
 
 | | Claude Code | Codex |
 | --- | --- | --- |
@@ -125,7 +126,7 @@ To take away an agent's access to Atoi, run `atoi account logout`. It signs this
 | `Executable not found in $PATH`, or `atoi: command not found` | The Atoi CLI is not installed, or its folder is not on the PATH of the program that starts your agent. Do step 1, then restart the client |
 | The `atoi` server fails or closes its connection | You are probably signed out. Run `atoi account login`, then restart the client |
 | `Atoi operator login required` | Run `atoi account login`, then restart the client |
-| The tools are there but every call fails | Run `atoi mcp status --probe`. It names the part that fails |
+| The tools are there but every call fails | Run `atoi mcp status --probe`. It names the part that fails, or says `fetch failed` when it cannot reach Atoi |
 | `MCP tool call cancelled: interactive approval is unavailable` in `codex exec` | Codex asks before each Atoi tool, and nobody is there to answer. [Allow the tools it needs](docs/permissions.md#codex) |
 | The plugin or marketplace is called `abbie` | That is this plugin's old name. Run `claude plugin marketplace remove abbie`, then do step 2 |
 | The agent cannot approve something in Atoi | Some approvals can only be given in Atoi. Open Atoi and approve it there |
@@ -152,7 +153,7 @@ Still stuck? [Open an issue](https://github.com/creative-int/atoi-plugins/issues
 | `atoi_plan` | List plans, and archive or restore one |
 | `atoi_automations` | List, create, change, run and remove Automations |
 | `atoi_channels` | List, connect, test and disconnect message channels such as Slack and Telegram |
-| `atoi_skills` | List Atoi's own skills, and turn one on or off or remove it |
+| `atoi_skills` | List the skills in your Atoi account, and turn one on or off or remove it |
 | `atoi_plugins` | List Atoi's own plugins, and install one, turn it on or off or remove it |
 | `atoi_settings` | Read and change settings, and connect or disconnect services such as GitHub |
 | `atoi_doctor` | Check whether Atoi is ready to work for you |
@@ -182,10 +183,12 @@ signing in through it, so this plugin stays with the CLI.
 
 ## What has been tested
 
-A route is listed under Install only after it has been run in the real client. The
+The steps for Claude Code, Codex and Cursor are listed under Install only after they
+have been run in the real client. The
 [install receipts](docs/proofs/install/README.md) say which version, which client
-and what each one loaded, failures included. No receipt shows a signed-in client
-working in Atoi yet.
+and what each one loaded, failures included. The steps for any other agent were
+tried by hand and have no receipt. No receipt shows a signed-in client working in
+Atoi yet.
 
 ## Repository layout
 

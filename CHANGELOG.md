@@ -16,6 +16,8 @@ What changed for people who use the plugin. The newest version comes first.
   approval is your lock.
 - [New rules](docs/permissions.md) let an agent read in Atoi without asking and make
   it ask before it changes something.
+- The skill warns of two calls that can undo work: a draft pull request after the
+  branch has moved, and a second `steer`.
 - The skill says what to do when a client's shell has no network, when a reply takes
   longer than the client waits, and when the client shows only part of a change set.
 - Update, removal, sign-out and common errors are explained.

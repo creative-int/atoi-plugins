@@ -40,11 +40,11 @@ call is refused.
 - `placementRequired`: the person has to choose or allow a computer in Atoi. Pass
   on the message and the link.
 
-Atoi also joins requests that look the same. The same prompt in the same Project,
-while the first Task is open or within ten minutes after it finished, returns
-that first Task. So does a key you already used, even with another prompt. Check
-the title and the prompt of the Task you get back, and say so when it is an old
-one.
+Atoi also joins requests that look the same. The same prompt with the same
+`safety_profile` in the same Project, while the first Task is open or within ten
+minutes after it was done, returns that first Task. So does a key you already used,
+even with another prompt. Check what the Task you get back is about, and say so when
+it is an old one.
 
 ## Safety profiles
 
@@ -75,16 +75,29 @@ same way.
 
 The blockers decide the next step:
 
-- **The base revision has not been reported.** Another run does not help. Report
-  it from a clean checkout as in the skill's third step for Tasks, then read the
-  change set again.
+- **The base revision has not been reported.** Another run does not help. If nobody
+  has pushed to the branch since the Task started, report it as in the skill's third
+  step for Tasks, then read the change set again. If somebody has, see
+  [When the branch has moved](#when-the-branch-has-moved).
 - **The repository and branch are not bound.** Bind the source.
-- **A file cannot be carried.** That file changed and is missing from the change
-  set. Name it.
+- **A file cannot be carried.** That file changed, and the change set holds nothing
+  or only a part of it. Name it.
 - **The Task is not complete, or its proof is not verified.** Ask the person
   whether to follow up with `continue`. That is a new run and uses credit again.
 
 A list of files in a message never replaces the change set.
+
+### When the branch has moved
+
+A change set goes onto the base revision that the Project reports now, which need
+not be the one the Task started from. A draft pull request writes each changed file
+whole. So if others changed the same files in between and you report the newer
+revision, the pull request takes their edits out again, and nothing warns you.
+
+Do not report a newer revision to make an old change set fit. Tell the person that
+the branch has moved, and offer to report the new base and start a new Task from
+it. The terminal's `atoi task apply` is safe here: it compares each file first and
+stops when one is different.
 
 ## Acting on exactly what the person saw
 
@@ -106,7 +119,8 @@ answer came. Use a new key for new work, and never reuse one for something else.
 | --- | --- |
 | `apply` | `apply:<fingerprint>` |
 | `draft-pr` | `draft-pr:<fingerprint>` |
-| `atoi_threads` `send`, `reply`, `steer` | `delivery_id` |
+| `atoi_threads` `send`, `reply` | `delivery_id` |
+| `atoi_threads` `steer` | `delivery_id`, but never repeat a `steer`. The second call ends the reply that the first one started. Read the Thread instead |
 | `atoi_tasks` `start`, `continue`; `atoi_threads` `launch` | `idempotency_key` |
 | `atoi_workspace` `create`; `atoi_automations` `create`, `trigger` | `idempotency_key`. Without one, a repeated call makes or runs a second one |
 
@@ -157,17 +171,20 @@ With the tools: `atoi_tasks` `draft-pr` with `task_id`, `change_set_id`,
 - The person needs GitHub connected in Atoi. If it is not, the call is
   `forbidden`.
 - The base branch on GitHub must still be at the reported base revision. If it
-  moved, the call answers `conflict`.
+  moved, the call answers `conflict`, and
+  [reporting the new one is not the way out](#when-the-branch-has-moved).
 
 The pull request exists only when the result has its URL. A `prepared` receipt is
-still open. After you fix the cause, repeat the call with the same key.
+still open. After you fix the cause, read the change set again. If it is the same
+one, repeat the call with the same key. If not, show it and ask again.
 
 ## Reporting a Project's source
 
 `atoi project status <project-id> --json` reads Git in the checkout, compares it
-with the Project's source and reports both to Atoi. Run it only in a clean
-checkout with nothing unpushed. Otherwise it reports a base revision that Atoi's
-copy does not have, and a later draft pull request answers `conflict`.
+with the Project's source and reports what it finds to Atoi. It refuses a checkout of
+another repository or branch. Run it only in a clean checkout that is level with the remote
+branch. Otherwise it reports a base revision that the branch on GitHub is not at,
+and a later draft pull request answers `conflict`.
 
 `atoi_workspace` `report` records what you tell it and looks at nothing. Send it
 only what you have seen. `unknown` is an honest answer, so keep it.
@@ -185,14 +202,13 @@ same end.
 | `not_found` | A wrong id, or something this account cannot see | Read the ids again. Check the Workspace and the account |
 | `conflict` | Things have moved on: another change set, a Task that is still open, an approval that expired | Read the object again, then ask again |
 | `in_progress` | The same message is still being answered | Wait, then read the Thread |
-| `expired` | It was valid once and is not any more | Read the object again for a new one |
 | `rate_limited` | Too many calls | Wait, then call less often |
 | `payment_required` | The person has no credit for this | Pass on the message. The person decides |
-| `not_enabled` | This account does not have the feature | Say so and stop |
+| `not_enabled` | Atoi has this turned off | Say so and stop |
 | `internal_error` | Atoi failed | Try once more with the same key, then report it |
 
 If a call times out, read the object first. Then repeat the call with the same
-key.
+key, except a `steer`.
 
 ## Handing work over
 

@@ -31,4 +31,5 @@ Only the latest version on `main` gets fixes. To update, see
 - The CLI keeps your token in the macOS Keychain, or on Linux in
   `~/.atoi/secrets.json`, which only your account can read. The plugin never
   reads it.
-- `atoi account logout` ends the access.
+- `atoi account logout` ends the access. It needs a connection to Atoi. If it reports
+  an error, you are still signed in.

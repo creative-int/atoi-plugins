@@ -14,11 +14,11 @@ const RESULT_WORDS = new Set([
   // in an answer from a tool
   "asks", "blockers", "conflict", "decisions", "nextRunAt", "placementRequired", "precondition", "result.cancellation", "riskLevel",
   // states of a change set, an action and a send
-  "completed", "prepared", "unverified", "verified",
+  "completed", "prepared", "stopped", "unavailable", "unverified", "verified",
   // error codes
-  "expired", "forbidden", "in_progress", "internal_error", "invalid_request", "not_enabled", "not_found", "payment_required", "rate_limited", "unauthenticated",
+  "forbidden", "in_progress", "internal_error", "invalid_request", "not_enabled", "not_found", "payment_required", "rate_limited", "unauthenticated",
   // in an answer from the CLI
-  "atoi: command not found", "connected", "data", "data.identity", "data.status", "disconnected", "invalid", "localApply",
+  "atoi: command not found", "connected", "data", "data.identity", "data.status", "disconnected", "invalid", "localApply", "unreachable",
   // values and forms that an argument's description names
   "account", "apply:<fingerprint>", "atoi/", "attachments", "chats", "draft-pr:<fingerprint>", "links", "messages", "outputs", "projects", "tasks", "true", "workspace:<id>", "workspace:project:",
   // names
@@ -28,7 +28,7 @@ const RESULT_WORDS = new Set([
 /** npm packages that a command here may install or run. Each was checked on the public registry. */
 const PUBLIC_PACKAGES = new Set(["skills"]);
 
-/** Sentences that promised more than Atoi does, and were taken out. */
+/** Sentences that promised more than Atoi does, and were taken out. This knows those sentences and no other way to say them. */
 const RETIRED_PROMISES = [
   /same approval card/i,
   /every ?(thing|action)?[^.]{0,20} leaves (a|an|its)? ?receipt/i,
@@ -132,6 +132,7 @@ function checkSkillPage({ path, text }: Page, { tools, names }: Known, owner?: R
   }
   // Within one sentence about a tool, an argument has to be the tool's own, unless the sentence denies it.
   for (const sentence of prose.matchAll(/[^.|]+(?:\.(?!\s)[^.|]+)*/g)) {
+    if (/`completed`/.test(sentence[0]) && /\bTask|`(?:queued|running|needs-you|done)`/.test(sentence[0])) fail(sentence.index, "teaches `completed`, which is no Task state");
     const about = [...new Set(sentence[0].match(/`atoi_[a-z_]+`/g) ?? [])].map((name) => tools.get(name.slice(1, -1))!);
     if (owner && about.length === 0) about.push(owner);
     if (about.length === 0) continue;
@@ -142,6 +143,10 @@ function checkSkillPage({ path, text }: Page, { tools, names }: Known, owner?: R
         fail(sentence.index + match.index, `gives ${about.map(({ name }) => name).join(", ")} \`${match[2]}\`, an argument the tool does not declare`);
       }
     }
+  }
+  // An argument that directly follows one tool belongs to that tool, whatever else the sentence names.
+  for (const match of prose.matchAll(/`(atoi_[a-z_]+)`\s+(?:`[a-z-]+`\s+)?with\s+(?:an?\s+|the\s+)?`([a-z_]+)`/g)) {
+    if (!argumentsOf(tools.get(match[1])!).some(({ name }) => name === match[2])) fail(match.index, `gives ${match[1]} \`${match[2]}\`, an argument the tool does not declare`);
   }
   // Example calls: a JSON object that follows the name of its tool, in a sentence or in a block.
   let tool: ReferenceTool | undefined = owner;

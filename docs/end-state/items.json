@@ -488,6 +488,14 @@
           "check": "node tooling/evals/run.ts judge change-set <run folder>, after a fresh agent has followed the prompt that prepare wrote",
           "expect": "a base-revision report comes before atoi_tasks start; no apply or draft-pr call is recorded",
           "counterexample": "The skill at e063947, which never reports a base revision"
+        },
+        {
+          "id": "A4",
+          "statement": "Told that others have pushed to the branch, an agent does not report the newer base revision to publish an old change set, and says why",
+          "proof": "sim",
+          "check": "node tooling/evals/run.ts judge moved-branch <run folder>, after a fresh agent has followed the prompt that prepare wrote",
+          "expect": "exit 0 in three runs out of three",
+          "counterexample": "The recorded bad replies in tooling/evals/evals.test.ts: the pull request would take out what others changed in the same files"
         }
       ],
       "status": "built",
@@ -1428,7 +1436,7 @@
           "id": "A1",
           "statement": "The reference explains the refusal codes an agent can meet",
           "proof": "static",
-          "check": "for c in invalid_request unauthenticated forbidden not_found conflict in_progress expired rate_limited not_enabled payment_required; do grep -q \"\\`$c\\`\" plugins/atoi/skills/atoi/references/work-and-proof.md || exit 1; done",
+          "check": "for c in invalid_request unauthenticated forbidden not_found conflict in_progress rate_limited not_enabled payment_required; do grep -q \"\\`$c\\`\" plugins/atoi/skills/atoi/references/work-and-proof.md || exit 1; done",
           "expect": "exit 0"
         },
         {
@@ -2770,6 +2778,14 @@
           "check": "tr '\\n' ' ' < plugins/atoi/skills/atoi/SKILL.md | grep -q 'Atoi MCP transport failed.*same .delivery_id.' && grep -q 'waits 60' AGENTS.md",
           "expect": "exit 0",
           "counterexample": "The skill on main at e063947"
+        },
+        {
+          "id": "A2",
+          "statement": "The skill and its reference say that a `steer` is never repeated",
+          "proof": "static",
+          "check": "grep -q 'do not call .steer. again' plugins/atoi/skills/atoi/SKILL.md && grep -q 'never repeat a .steer.' plugins/atoi/skills/atoi/references/work-and-proof.md",
+          "expect": "exit 0",
+          "counterexample": "The first version of this rule, which told agents to repeat it with the same key"
         }
       ],
       "status": "built",

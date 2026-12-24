@@ -15,7 +15,7 @@ Every tool takes JSON arguments and returns JSON as text. A tool with an `action
 - [`atoi_plan`](#atoi_plan): List plans, and archive or restore one.
 - [`atoi_automations`](#atoi_automations): List, create, change, run and remove Automations.
 - [`atoi_channels`](#atoi_channels): List, connect, test and disconnect message channels such as Slack and Telegram.
-- [`atoi_skills`](#atoi_skills): List Atoi's own skills, and turn one on or off or remove it.
+- [`atoi_skills`](#atoi_skills): List the skills in your Atoi account, and turn one on or off or remove it.
 - [`atoi_plugins`](#atoi_plugins): List Atoi's own plugins, and install one, turn it on or off or remove it.
 - [`atoi_settings`](#atoi_settings): Read and change settings, and connect or disconnect services such as GitHub.
 - [`atoi_doctor`](#atoi_doctor): Check whether Atoi is ready to work for you.
@@ -194,6 +194,8 @@ Drive a workspace Thread the way the app does: resolve a workspace to its one Th
 
 - When action is get, send, reply, steer, attach, retry, react, approve, deny, launch, pin, or unpin, provide at least one of thread_id or workspace_id.
 - When action is send, reply, or steer, provide at least one of delivery_id or idempotency_key.
+- `get` needs `thread_id` or `workspace_id`. `resolve` returns the Thread of a Workspace and creates it if there is none. In a Workspace where nobody has written yet, Atoi's agent may then write the first message.
+- Never repeat a `steer`, not even with the same `delivery_id`. The second call ends the reply that the first one started.
 - `request_id` names an approval from the `decisions` list. No action here answers a question from the `asks` list.
 - `timings` needs `thread_id` or `workspace_id`.
 - `launch` refuses `confirmation`.
@@ -418,6 +420,10 @@ List, inspect, enable, disable, or remove user-owned Atoi Skills with durable sk
 | `skill_id` | string | Select the Skill by id. Required when action is get, enable, disable, or remove. |
 | `confirmation` | boolean | Confirm the consequential Skill action. Required when action is remove. |
 | `idempotency_key` | string | Reuse the same mutation identity when you retry this action. Required when action is enable, disable, or remove. |
+
+**Rules**
+
+- Skills that come with Atoi or with a plugin cannot be removed, only turned off. `remove` answers `forbidden` for them.
 
 Example:
 

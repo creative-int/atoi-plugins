@@ -14,6 +14,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CLI_CONTRACT = {
   name: "io.github.creative-int/atoi",
   plugin: "atoi",
+  author: "creative-int",
   folder: "plugins/atoi",
   repository: "https://github.com/creative-int/atoi-plugins",
   files: [
@@ -104,7 +105,9 @@ function checkServerJson(root: string, manifest: Json) {
   const contract = "breaks the CLI contract: `atoi plugin install` recognises this package by it. Talk to the Atoi product team first";
   if (server.name !== CLI_CONTRACT.name) fail(`has the name ${server.name}, which ${contract}`);
   if (server.repository?.url !== CLI_CONTRACT.repository) fail(`has the repository ${server.repository?.url}, which ${contract}`);
-  if (manifest.name !== CLI_CONTRACT.plugin || atoiConfig.plugin.dir !== CLI_CONTRACT.folder) refuse(`the plugin's name or folder ${contract}`);
+  if (manifest.name !== CLI_CONTRACT.plugin) refuse(`the plugin has the name ${manifest.name}, which ${contract}`);
+  if (manifest.author?.name !== CLI_CONTRACT.author) refuse(`the plugin has the author ${manifest.author?.name}, which ${contract}`);
+  if (atoiConfig.plugin.dir !== CLI_CONTRACT.folder) refuse(`the plugin is in ${atoiConfig.plugin.dir}, which ${contract}`);
   for (const path of CLI_CONTRACT.files) {
     if (!lstatSync(join(root, path), { throwIfNoEntry: false })) refuse(`${path} is missing, which ${contract}`);
   }

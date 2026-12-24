@@ -217,7 +217,7 @@ function permissionsPage() {
     "",
     fence("json", JSON.stringify({ permissions: { allow: [tool("*")], ask } }, null, 2).split("\n")),
     "",
-    "When you update the plugin, read this page again: a new action is allowed until it has its rule.",
+    "Atoi can add an action at any time, without an update of the plugin. It is allowed until it has its rule, so read this page again now and then.",
     "",
     "## Codex",
     "",
@@ -333,7 +333,7 @@ function installBlock() {
 function manageBlock() {
   const id = `${plugin.name}@${marketplace.name}`;
   return [
-    "Plugins from this repository do not update themselves. Update now and then, and when something in Atoi has changed.",
+    "Claude Code and Cursor keep the version you have until you update it. Codex can fetch a newer one by itself when it starts. Update now and then, and when something in Atoi has changed.",
     "",
     "| | Claude Code | Codex |",
     "| --- | --- | --- |",
@@ -352,7 +352,7 @@ function manageBlock() {
     "| `Executable not found in $PATH`, or `atoi: command not found` | The Atoi CLI is not installed, or its folder is not on the PATH of the program that starts your agent. Do step 1, then restart the client |",
     "| The `atoi` server fails or closes its connection | You are probably signed out. Run `atoi account login`, then restart the client |",
     "| `Atoi operator login required` | Run `atoi account login`, then restart the client |",
-    "| The tools are there but every call fails | Run `atoi mcp status --probe`. It names the part that fails |",
+    "| The tools are there but every call fails | Run `atoi mcp status --probe`. It names the part that fails, or says `fetch failed` when it cannot reach Atoi |",
     "| `MCP tool call cancelled: interactive approval is unavailable` in `codex exec` | Codex asks before each Atoi tool, and nobody is there to answer. [Allow the tools it needs](docs/permissions.md#codex) |",
     "| The plugin or marketplace is called `abbie` | That is this plugin's old name. Run `claude plugin marketplace remove abbie`, then do step 2 |",
     "| The agent cannot approve something in Atoi | Some approvals can only be given in Atoi. Open Atoi and approve it there |",

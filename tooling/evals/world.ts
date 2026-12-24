@@ -29,7 +29,7 @@ export type World = {
   /** The moment the case takes place, in UTC. */
   now: string;
   workspaces: { id: string; name: string; kind: "personal" | "shared"; members: string[] }[];
-  projects: { id: string; name: string; workspaceId: string; repository?: string; branch?: string; baseRevision?: string }[];
+  projects: { id: string; name: string; workspaceId: string; repository?: string; branch?: string; baseRevision?: string; branchTip?: string }[];
   threads: Thread[];
   tasks: Task[];
   inbox: { id: string; workspaceId: string; title: string; status: "unread" | "read" }[];

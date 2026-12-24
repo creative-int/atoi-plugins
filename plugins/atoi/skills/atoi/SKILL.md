@@ -37,7 +37,7 @@ atoi account status --json
 | --- | --- |
 | `atoi: command not found` | The CLI is not installed. Point the person to the install steps in the [plugin's README](https://github.com/creative-int/atoi-plugins#install). Do not install it unasked |
 | `data.status` is `disconnected` | Ask the person to run `atoi account login`, then to restart this client |
-| `data.status` is `invalid` | Atoi refused the login, or could not be reached. Many clients run shell commands in a sandbox without network, Codex among them, and there a good login looks like this. Run the command again with network access, and ask for a new sign-in only if the answer stays the same. If an `atoi_*` tool answers, the login is good |
+| `data.status` is `invalid`, or in newer versions `unreachable` or `unavailable` | Atoi refused the login, or could not be reached. Many clients run shell commands in a sandbox without network, Codex among them, and there a good login looks like this. Run the command again with network access, and ask for a new sign-in only if the answer stays the same. If an `atoi_*` tool answers, the login is good |
 | `data.status` is `connected`, but the tools are missing | Ask the person to restart this client. The bridge reads the login only when it starts |
 | `data.status` is `connected`, but calls fail | Run `atoi mcp status --probe --json` and report the error it gives |
 
@@ -111,14 +111,19 @@ You may read freely. Before any of the following, tell the person exactly what
 will happen and wait for a yes. A request for that very thing is a yes. Atoi asks
 for `confirmation` on only a few of them, so this rule is yours to keep:
 
-- sending, replying or steering in a Workspace shared with others
-- starting or continuing a Task, triggering an automation, or anything else that
-  uses the person's credit
+- sending, replying, steering, retrying, attaching or reacting in a Thread. In a
+  shared Workspace the others see it, and every reply runs on a model account that
+  somebody pays for
+- starting or continuing a Task, or triggering an automation. A Task in Atoi's
+  cloud also uses the person's credit
 - creating or changing an automation, because it keeps running after this
   conversation ends
-- changing a setting, a skill, a plugin, a channel or a Project's source
-- approving or denying anything. Send `always: true` only when the person asked,
-  in words, to allow that kind of action from now on
+- creating, renaming or changing a Workspace or a Project, its instructions and
+  source included
+- changing a setting, a skill, a plugin or a channel
+- settling what waits for the person: an approval, an Inbox card or an Idea. Send
+  `always: true` only when they asked, in words, to allow that kind of action from
+  now on
 - archiving, removing, revoking, disconnecting, `apply` and `draft-pr`
 
 ## How to work
@@ -130,10 +135,10 @@ Start with `atoi_inbox` `list`, `atoi_search`, `atoi_threads` `get` or
 
 ### Talk in a Workspace's Thread
 
-1. `atoi_threads` `resolve` with a `workspace_id`, or without one for Personal.
-   It returns the Thread and creates it if there is none.
-2. `get` it before you write. A `send` ends a reply that is still running and
-   withdraws a question that still waits for the person.
+1. Read first: `atoi_threads` `get` with the `workspace_id`. A `send` ends a reply
+   that is still running and withdraws a question that still waits for the person.
+2. If the Workspace has no Thread yet, `resolve` creates it. Nobody has written
+   there, so Atoi's agent may then write the first message.
 3. `send` with a `prompt` and a `delivery_id` that you keep. The call returns when
    the reply has ended, which can take minutes. Clients and the bridge give up
    after a while, with a timeout or "Atoi MCP transport failed", and the reply
@@ -141,9 +146,12 @@ Start with `atoi_inbox` `list`, `atoi_search`, `atoi_threads` `get` or
    read the Thread. Atoi does not post the message twice, and answers
    `in_progress` while the reply is running.
 4. Read the receipt's `status`. After `completed`, read the answer with `get`.
-   After `failed`, report the reason. If the receipt names a message, that
-   message is already in the Thread, so use `retry` and do not send it again.
-5. `steer` ends the running reply and starts again from your words. No tool only
+   After `stopped`, somebody ended the reply. After `failed`, report the reason. If
+   the receipt names a message, that message is already in the Thread, so use
+   `retry` and do not send it again.
+5. `steer` ends the running reply and starts again from your words. If you get no
+   answer, read the Thread and do not call `steer` again: a second call ends the
+   reply that the first one started, even with the same `delivery_id`. No tool only
    stops a reply.
 
 `get` also returns what the Thread is waiting for, in two lists:
@@ -169,15 +177,17 @@ A Task started here usually runs in Atoi's cloud, on the Project's repository an
 branch. It does not see uncommitted or unpushed work on the person's computer.
 Say so when that matters.
 
-1. `atoi_projects` `list`. Use a matching Project, and `create` one only when
-   none matches.
+1. `atoi_projects` `list` with the `workspace_id` of the Workspace the person
+   means. Use a matching Project, and `create` one only when none matches.
 2. `atoi_workspace` `show` with the `project_id`. Use `bind` only when the source
    is missing or wrong.
 3. For code work, report the base revision before you start. Without it, no
-   change set can be verified, applied or published. In a clean checkout of the
-   Project's repository and branch, with nothing unpushed, run
+   change set can be verified, applied or published. Use a checkout of the
+   Project's repository and branch that is clean and, after `git fetch`, neither
+   ahead of nor behind the remote branch. There run
    `atoi project status <project-id> --json`. It reads Git and reports the
-   revision to Atoi.
+   revision to Atoi. Do not report a newer one while a change set is still to be
+   used.
 4. `atoi_tasks` `start` with the `project_id`, an `idempotency_key`, a `prompt`
    that names the outcome and the proof you expect, and a `safety_profile`:
    `safe` to read and audit, `workspace-write` only when files should change.
@@ -198,9 +208,9 @@ one.
 
 - A request to review is not a request to apply. Show the change set's id,
   fingerprint, files and blockers, and the Task's checks. Then wait for a choice.
-- `changes` returns the full text of every file, and clients cut long results: the
-  middle is missing, or you get a short preview and the name of a saved file. Read
-  the rest from that file, or run `atoi task changes <task-id> --json` into a file.
+- `changes`, `get` and `list` return the full text of every changed file, and
+  clients cut long results: the middle is missing, or you get a short preview and
+  the name of a saved file. Read the rest from that file, or run `atoi task changes <task-id> --json` into a file.
   Say how many files the change set has, and never offer one that you have not read
   whole.
 - `apply` and `draft-pr` take the `change_set_id`, the `change_set_fingerprint`,
@@ -221,8 +231,8 @@ one.
 ### Create an automation
 
 A new Automation runs on UTC, because no argument sets the time zone. Convert the
-person's local time, tell them that it will shift when their clocks change, and
-read `nextRunAt` back to them after you create it. Use `update` with `enabled` to
+person's local time and tell them that it will shift when their clocks change. After
+you create it, `get` it and read `nextRunAt` back to them. Use `update` with `enabled` to
 turn one on or off: `toggle` flips it, so a repeated call undoes the first.
 
 ### Report ids and Atoi's own words

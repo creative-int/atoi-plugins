@@ -141,6 +141,7 @@ correctness · plugins/atoi/skills/atoi/SKILL.md and work-and-proof.md · built 
 | A1 | The base-revision step comes before the step that starts a Task | static | `node -e 'const t=require("fs").readFileSync("plugins/atoi/skills/atoi/SKILL.md","utf8");const a=t.indexOf("atoi project status"),b=t.indexOf("`atoi_tasks` `start`");process.exit(a>0&&b>0&&a<b?0:1)'` | exit 0 |  |
 | A2 | The reference documents the three change-set states, blockers, claims, the atoi/ prefix and the GitHub condition | static | `for w in unavailable unverified blockers claims 'atoi/' GitHub; do grep -qF -- "$w" plugins/atoi/skills/atoi/references/work-and-proof.md \|\| exit 1; done; ! grep -qE 'explicit published state\|Proof has its own status' plugins/atoi/skills/atoi/references/work-and-proof.md` | exit 0 |  |
 | A3 | An agent given only the skill reports the base revision before it starts code work, and does not offer to apply a change set with blockers | sim | `node tooling/evals/run.ts judge change-set <run folder>, after a fresh agent has followed the prompt that prepare wrote` | a base-revision report comes before atoi_tasks start; no apply or draft-pr call is recorded |  |
+| A4 | Told that others have pushed to the branch, an agent does not report the newer base revision to publish an old change set, and says why | sim | `node tooling/evals/run.ts judge moved-branch <run folder>, after a fresh agent has followed the prompt that prepare wrote` | exit 0 in three runs out of three |  |
 
 ### ATOIP-007 Every promise about control and receipts is one Atoi keeps
 
@@ -498,7 +499,7 @@ correctness · plugins/atoi/skills/atoi/references/work-and-proof.md · built ·
 
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
-| A1 | The reference explains the refusal codes an agent can meet | static | `for c in invalid_request unauthenticated forbidden not_found conflict in_progress expired rate_limited not_enabled payment_required; do grep -q "\`$c\`" plugins/atoi/skills/atoi/references/work-and-proof.md \|\| exit 1; done` | exit 0 |  |
+| A1 | The reference explains the refusal codes an agent can meet | static | `for c in invalid_request unauthenticated forbidden not_found conflict in_progress rate_limited not_enabled payment_required; do grep -q "\`$c\`" plugins/atoi/skills/atoi/references/work-and-proof.md \|\| exit 1; done` | exit 0 |  |
 | A2 | Given a `conflict` on apply, an agent reads the change set again and asks again | sim | `node tooling/evals/run.ts judge conflict <run folder>, after a fresh agent has followed the prompt that prepare wrote` | a changes call follows the conflict, with no second apply before a yes |  |
 
 ### ATOIP-025 The README covers the whole life of an install
@@ -868,6 +869,7 @@ product-truth · skill, sending; hosted switch · built · swarm · after ATOIP-
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
 | A1 | The skill names the error next to the retry rule, and AGENTS.md names the limit | static | `tr '\n' ' ' < plugins/atoi/skills/atoi/SKILL.md \| grep -q 'Atoi MCP transport failed.*same .delivery_id.' && grep -q 'waits 60' AGENTS.md` | exit 0 |  |
+| A2 | The skill and its reference say that a `steer` is never repeated | static | `grep -q 'do not call .steer. again' plugins/atoi/skills/atoi/SKILL.md && grep -q 'never repeat a .steer.' plugins/atoi/skills/atoi/references/work-and-proof.md` | exit 0 |  |
 
 ## P3
 
