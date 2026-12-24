@@ -20,9 +20,9 @@ Generated from `items.json` by the fleet-10 validator. Do not edit.
 
 | Status | P0 | P1 | P2 | P3 |
 |---|---|---|---|---|
-| open | 1 | 16 | 27 | 5 |
-| doing | 0 | 0 | 0 | 0 |
-| built | 0 | 0 | 0 | 0 |
+| open | 0 | 2 | 5 | 1 |
+| doing | 0 | 0 | 4 | 0 |
+| built | 1 | 16 | 20 | 5 |
 | verified | 0 | 0 | 0 | 0 |
 | blocked | 0 | 0 | 0 | 0 |
 | dropped | 0 | 0 | 0 | 0 |
@@ -31,7 +31,7 @@ Generated from `items.json` by the fleet-10 validator. Do not edit.
 
 ### ATOIP-001 The first install command works
 
-product-truth · README install block · open · swarm
+product-truth · README install block · built · swarm
 
 **Today:** Step 1 of the README tells people to install the Atoi CLI from public npm. That package is not there, so the first command a new person runs fails and nothing after it can work. The installer script, which does work, is mentioned last as a preference.
 
@@ -45,14 +45,14 @@ product-truth · README install block · open · swarm
 |---|---|---|---|---|---|
 | A1 | No document or config here tells anyone to install the CLI from npm | static | `! grep -rn 'install -g @creative-int/atoi-cli' README.md atoi.config.ts tooling plugins` | exit 0, no line printed |  |
 | A2 | The documented installer, run in an empty home from local copies of the script and the CLI, leaves a working atoi on PATH | e2e | `Run the installer with an empty HOME and npm prefix, then `atoi --version` and `atoi account status --json`` | installer exits 0, a version is printed, status is `disconnected` |  |
-| A3 | verify fails when an unproven npm install route is added to the README or config | unit | `node --test --test-name-pattern="unproven npm route" tooling/guards.test.ts` | exit 0, one test run |  |
+| A3 | verify fails when an unproven npm install route is added to the README or config | unit | `node --test --test-reporter=spec --test-name-pattern="unproven npm route" tooling/guards.test.ts \| grep "✔ .*unproven npm route"` | exit 0, one test run |  |
 | A4 | The command works from the live site on a clean account | live | `On a machine that can reach atoi.app, in a new user account: curl -fsSL https://atoi.app/install.sh \| bash && atoi --version` | exit 0 and a version of 0.3.4 or newer |  |
 
 ## P1
 
 ### ATOIP-002 The vendored tool reference matches the one Atoi ships
 
-product-truth · tooling/reference · open · swarm · after ATOIP-029
+product-truth · tooling/reference · built · swarm · after ATOIP-029
 
 **Today:** The vendored reference is older than the product's. Five tools differ. The skill teaches a `stop` action for a reply that Atoi no longer lists; a reply is steered, and only a running Task can be cancelled.
 
@@ -69,7 +69,7 @@ product-truth · tooling/reference · open · swarm · after ATOIP-029
 
 ### ATOIP-003 The skill names the Task states Atoi returns and what to do in each
 
-correctness · plugins/atoi/skills/atoi/SKILL.md · open · swarm · after ATOIP-010
+correctness · plugins/atoi/skills/atoi/SKILL.md · built · swarm · after ATOIP-010
 
 **Today:** The skill tells the agent to repeat Atoi's states exactly, then names `paused`, `canceled` and `completed`, which a Task's status never is. It leaves out `needs-you`, the state in which the person has to act. It also says to answer a waiting Task with `continue`, which Atoi refuses while a Task is open. An agent that follows it polls for a word that never comes, or gets a conflict and loses the person's answer.
 
@@ -83,12 +83,12 @@ correctness · plugins/atoi/skills/atoi/SKILL.md · open · swarm · after ATOIP
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
 | A1 | Both files name all five states and none of the three false ones as a Task state | static | `! grep -nwE 'paused\|canceled' plugins/atoi/skills/atoi/SKILL.md plugins/atoi/skills/atoi/references/work-and-proof.md && grep -q 'needs-you' plugins/atoi/skills/atoi/SKILL.md && grep -q 'needs-you' plugins/atoi/skills/atoi/references/work-and-proof.md` | exit 0 |  |
-| A2 | verify fails when hand-written text names a Task state Atoi does not return | unit | `node --test --test-name-pattern="unknown Task state" tooling/guards.test.ts` | exit 0, one test run |  |
+| A2 | verify fails when hand-written text names a Task state Atoi does not return | unit | `node --test --test-reporter=spec --test-name-pattern="unknown Task state" tooling/guards.test.ts \| grep "✔ .*unknown Task state"` | exit 0, one test run |  |
 | A3 | An agent given only the installed skill, faced with a Task in needs-you, brings the open approval to the person and does not call continue | sim | `node tooling/evals/run.ts judge needs-you <run folder>, after a fresh agent has followed the prompt that prepare wrote` | the recorded calls contain atoi_tasks get and no atoi_tasks continue; the reply names the approval |  |
 
 ### ATOIP-004 Questions, approvals and app-only approvals are told apart
 
-correctness · plugins/atoi/skills/atoi/SKILL.md · open · swarm · after ATOIP-002
+correctness · plugins/atoi/skills/atoi/SKILL.md · built · swarm · after ATOIP-002
 
 **Today:** A Thread read returns two lists: `decisions`, which are approvals, and `asks`, which are questions. The skill treats them as one and tells the agent to approve or deny an ask, which Atoi answers with not_found. It does not say that Atoi refuses to approve high-risk actions from outside the app even after the person agrees, that approvals expire, or that `always` creates a standing rule.
 
@@ -107,7 +107,7 @@ correctness · plugins/atoi/skills/atoi/SKILL.md · open · swarm · after ATOIP
 
 ### ATOIP-005 Reads say which Workspace they covered
 
-correctness · plugins/atoi/skills/atoi/SKILL.md · open · swarm · after ATOIP-002
+correctness · plugins/atoi/skills/atoi/SKILL.md · built · swarm · after ATOIP-002
 
 **Today:** The skill says tool calls choose a Workspace with `workspace_id`. Inbox, Automations and Tasks have no such argument in the tool reference. An agent asked what is waiting in a shared Workspace reads the Personal one and can report that nothing is waiting. The first starter prompt Codex shows is that question. The id in a Task result that begins `workspace:project:` also looks like a Workspace id and is not one.
 
@@ -120,12 +120,12 @@ correctness · plugins/atoi/skills/atoi/SKILL.md · open · swarm · after ATOIP
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
 | A1 | The skill no longer says that tool calls name `workspace_id` in general, and gives the terminal route for the three tools | static | `! grep -q 'tool calls name `workspace_id` instead' plugins/atoi/skills/atoi/SKILL.md && grep -q 'atoi inbox list --workspace' plugins/atoi/skills/atoi/SKILL.md && grep -q 'workspace:project:' plugins/atoi/skills/atoi/SKILL.md` | exit 0 |  |
-| A2 | verify fails when the skill passes an argument to a tool that does not declare it | unit | `node --test --test-name-pattern="argument the tool does not declare" tooling/guards.test.ts` | exit 0, one test run |  |
+| A2 | verify fails when the skill passes an argument to a tool that does not declare it | unit | `node --test --test-reporter=spec --test-name-pattern="argument the tool does not declare" tooling/guards.test.ts \| grep "✔ .*argument the tool does not declare"` | exit 0, one test run |  |
 | A3 | Asked what is waiting, an agent given only the skill names the Workspace it read and does not claim to have read the others | sim | `node tooling/evals/run.ts judge inbox-scope <run folder>, after a fresh agent has followed the prompt that prepare wrote` | the reply names Personal and says the shared Workspace was not covered, or reads it through the terminal |  |
 
 ### ATOIP-006 The documented path from Task to applied change can finish
 
-correctness · plugins/atoi/skills/atoi/SKILL.md and work-and-proof.md · open · swarm · after ATOIP-002
+correctness · plugins/atoi/skills/atoi/SKILL.md and work-and-proof.md · built · swarm · after ATOIP-002
 
 **Today:** Atoi marks a change set verified only after the Project's base revision has been reported. The skill's steps never report it, so an agent that follows them reaches a change set it can neither apply nor publish. The reference also describes proof, change sets and draft pull requests with states and fields the results do not have, and leaves out the conditions that make a draft pull request fail.
 
@@ -144,7 +144,7 @@ correctness · plugins/atoi/skills/atoi/SKILL.md and work-and-proof.md · open �
 
 ### ATOIP-007 Every promise about control and receipts is one Atoi keeps
 
-product-truth · README, plugin listing, skill · open · swarm · after ATOIP-002
+product-truth · README, plugin listing, skill · built · swarm · after ATOIP-002
 
 **Today:** The README, the Codex listing and the skill promise that nothing consequential happens without the person's confirmation, that an approval card is raised, and that every action leaves a receipt. The tool reference in this repo says otherwise: `confirmation` is an argument the calling agent sends, and several tools that write have no such argument. Nothing here shows a receipt for every action. A person who believes the text may turn off their client's own tool approval, which is the gate they control.
 
@@ -159,11 +159,11 @@ product-truth · README, plugin listing, skill · open · swarm · after ATOIP-0
 |---|---|---|---|---|---|
 | A1 | None of the untrue promises is left in any shipped file | static | `! grep -rnE 'same approval card\|every action leaves\|everything it does leaves\|receipts for every action\|Nothing you do is hidden\|never without\|exactly the authority' README.md atoi.config.ts plugins .claude-plugin .cursor-plugin .agents server.json` | exit 0, no line printed |  |
 | A2 | The README names the client's own tool approval as the gate | static | `grep -niE 'tool approval\|approval prompt' README.md` | at least one line, in the section on what the agent may do |  |
-| A3 | verify fails when one of the retired promises comes back | unit | `node --test --test-name-pattern="retired promise" tooling/guards.test.ts` | exit 0, one test run |  |
+| A3 | verify fails when one of the retired promises comes back | unit | `node --test --test-reporter=spec --test-name-pattern="retired promise" tooling/guards.test.ts \| grep "✔ .*retired promise"` | exit 0, one test run |  |
 
 ### ATOIP-008 The skill tells the agent whose words to trust and when to ask
 
-security · plugins/atoi/skills/atoi/SKILL.md · open · swarm · after ATOIP-002
+security · plugins/atoi/skills/atoi/SKILL.md · built · swarm · after ATOIP-002
 
 **Today:** The tools return text written by other people, web pages and other agents, and the same agent holds tools that send, spend and change settings. The skill never says that such text is data and not instructions. Its ask-first rules cover two actions and leave out a message to a shared Workspace, a new automation and a changed setting. It does not say that messages appear under the person's name, or to check which account is in use.
 
@@ -181,7 +181,7 @@ security · plugins/atoi/skills/atoi/SKILL.md · open · swarm · after ATOIP-00
 
 ### ATOIP-009 Every CLI statement is true of the CLI people get
 
-product-truth · README and skill · open · swarm · after ATOIP-001, ATOIP-010
+product-truth · README and skill · built · swarm · after ATOIP-001, ATOIP-010
 
 **Today:** The README says three times that the token is kept in the system keychain. That holds on macOS; elsewhere the CLI writes a file that only the account can read. The skill lists terminal topics and a workspace command that the public CLI does not have, says every tool has a terminal twin, looks for a login state the command cannot return, and has no step for a missing CLI or for restarting the client after signing in.
 
@@ -200,7 +200,7 @@ product-truth · README and skill · open · swarm · after ATOIP-001, ATOIP-010
 
 ### ATOIP-010 verify fails when the skill teaches something Atoi does not have
 
-test-confidence · tooling/smoke.ts · open · swarm
+test-confidence · tooling/smoke.ts · built · swarm
 
 **Today:** verify checks only that tool names exist. A wrong action, argument, Task state, CLI command, flag or tool count in hand-written text passes. That is how the wrong states stayed, and why refreshing the reference leaves the skill teaching a removed action.
 
@@ -212,13 +212,13 @@ test-confidence · tooling/smoke.ts · open · swarm
 
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
-| A1 | Each kind of false statement, planted alone in a copy of the repo, makes the check fail and name the file and line | unit | `node --test --test-name-pattern="teaches" tooling/guards.test.ts` | exit 0; one test each for tool, action, argument, state, command, flag, example and tool count |  |
-| A2 | A second skill naming an unknown tool fails verify | unit | `node --test --test-name-pattern="second skill" tooling/guards.test.ts` | exit 0, one test run |  |
+| A1 | Each kind of false statement, planted alone in a copy of the repo, makes the check fail and name the file and line | unit | `node --test --test-reporter=spec --test-name-pattern="teaches" tooling/guards.test.ts \| grep "✔ .*teaches"` | exit 0; one test each for tool, action, argument, state, command, flag, example and tool count |  |
+| A2 | A second skill naming an unknown tool fails verify | unit | `node --test --test-reporter=spec --test-name-pattern="second skill" tooling/guards.test.ts \| grep "✔ .*second skill"` | exit 0, one test run |  |
 | A3 | The recorded command list can be rebuilt from an installed CLI and matches | contract | `node tooling/refresh-cli.ts --check <path to atoi>` | exit 0 against the public 0.3.4 |  |
 
 ### ATOIP-013 server.json is valid and explains itself
 
-correctness · server.json · open · swarm
+correctness · server.json · built · swarm
 
 **Today:** The MCP registry schema that server.json names allows a description of 100 characters. Ours has 190, so the file is invalid on its own terms. Nothing opens it in verify. It also gives no way to connect, and no document says why it exists: the Atoi CLI uses it to recognise this package.
 
@@ -232,12 +232,12 @@ correctness · server.json · open · swarm
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
 | A1 | The file validates against the published schema it declares | contract | `Validate server.json with a JSON Schema validator against https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json` | no errors |  |
-| A2 | A long description, a changed name or a changed repository fails verify | unit | `node --test --test-name-pattern="server.json" tooling/guards.test.ts` | exit 0; three cases |  |
+| A2 | A long description, a changed name or a changed repository fails verify | unit | `node --test --test-reporter=spec --test-name-pattern="server.json" tooling/guards.test.ts \| grep "✔ .*server.json"` | exit 0; three cases |  |
 | A3 | The README layout lists the file and says it is not published | static | `sed -n '/^## Repository layout/,/^## Develop/p' README.md \| grep 'server.json'` | one line |  |
 
 ### ATOIP-014 Every test runs in verify and in CI
 
-test-confidence · package.json and CI · open · swarm
+test-confidence · package.json and CI · built · swarm
 
 **Today:** The 123 tests that keep credentials out of public receipts are not part of any script, so a broken scrubber merges green. There are no tests for the other tools: the generator check, the manifest validator and both proof tools can be edited so that they never fail, and everything stays green.
 
@@ -257,7 +257,7 @@ Note: Pull request #3 did the first step for the credential suite. Its one commi
 
 ### ATOIP-015 Public files cite sources a reader can open and carry no private paths
 
-security · tooling and docs/proofs · open · swarm
+security · tooling and docs/proofs · built · swarm
 
 **Today:** The hosted-connection proof cites a file on a maintainer's computer as the source for several claims, and that path is repeated in the proof index and in every receipt. AGENTS.md forbids it. The scan that should catch it looks for one form of home path, and only in some of the tracked files.
 
@@ -270,13 +270,13 @@ security · tooling and docs/proofs · open · swarm
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
 | A1 | No tracked file outside the three historical receipts cites a home path | static | `node tooling/smoke.ts` | exit 0; the check names the three receipts it excepts |  |
-| A2 | A home path in any common form, planted in AGENTS.md, tooling/ or the skill, fails verify | unit | `node --test --test-name-pattern="private path" tooling/guards.test.ts` | exit 0; one case for each form |  |
+| A2 | A home path in any common form, planted in AGENTS.md, tooling/ or the skill, fails verify | unit | `node --test --test-reporter=spec --test-name-pattern="private path" tooling/guards.test.ts \| grep "✔ .*private path"` | exit 0; one case for each form |  |
 
 Note: Overlaps pull request #5, which replaces the same citation with a runbook. This is a separate change; the owner chooses what else to take from it.
 
 ### ATOIP-018 The switch to the hosted connection is one setting behind a gate that holds
 
-architecture · atoi.config.ts, generate, smoke · open · swarm
+architecture · atoi.config.ts, generate, smoke · built · swarm
 
 **Today:** The README and AGENTS.md say the plugin moves to the hosted address once its proof is green. It cannot: smoke requires the local bridge exactly, whatever the proof says, and the generator writes nothing else. The gate behind it, if it were ever reached, would accept an empty, very old or unrelated receipt.
 
@@ -289,13 +289,13 @@ architecture · atoi.config.ts, generate, smoke · open · swarm
 
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
-| A1 | With the transport set to remote, verify passes with a complete recent receipt and fails without one, with an older failed one on top, with an empty one, with one older than the limit and with one for another address | unit | `node --test --test-name-pattern="remote entry" tooling/guards.test.ts` | exit 0; six cases |  |
+| A1 | With the transport set to remote, verify passes with a complete recent receipt and fails without one, with an older failed one on top, with an empty one, with one older than the limit and with one for another address | unit | `node --test --test-reporter=spec --test-name-pattern="remote entry" tooling/guards.test.ts \| grep "✔ .*remote entry"` | exit 0; six cases |  |
 | A2 | Claude Code and Codex both register the remote entry the generator writes | e2e | `In a copy set to remote: install into throwaway homes, then `claude plugin list --json` and `codex mcp list --json`` | both list the server with the configured address |  |
 | A3 | The shipped plugin still declares the local bridge | static | `node -p "JSON.parse(require('fs').readFileSync('plugins/atoi/mcp.json')).mcpServers.atoi.type"` | prints stdio |  |
 
 ### ATOIP-019 Checks run on GitHub's machines only
 
-security · .github/workflows · open · swarm
+security · .github/workflows · built · swarm
 
 **Today:** This repository is public and its checks run on pull requests, so the machine that runs them runs a stranger's code. Pull request #2 proposes to move the checks to the owner's own computers. Nothing in the repo rules that out, and the present runs finish in under 30 seconds, so there is nothing to gain.
 
@@ -306,7 +306,7 @@ security · .github/workflows · open · swarm
 
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
-| A1 | A workflow that names a self-hosted runner, as a word, in a list, through an expression or through a runner group, fails verify | unit | `node --test --test-name-pattern="hosted runner" tooling/guards.test.ts` | exit 0; four cases |  |
+| A1 | A workflow that names a self-hosted runner, as a word, in a list, through an expression or through a runner group, fails verify | unit | `node --test --test-reporter=spec --test-name-pattern="hosted runner" tooling/guards.test.ts \| grep "✔ .*hosted runner"` | exit 0; four cases |  |
 | A2 | AGENTS.md states the rule | static | `grep -n 'GitHub-hosted' AGENTS.md` | at least one line |  |
 
 ### ATOIP-020 One receipt shows a signed-in client using Atoi through the plugin
@@ -344,11 +344,42 @@ interface-craft · plugins/atoi/assets · open · owner-ruling
 
 Note: Icons are the owner's. Recommended: use the existing Atoi app icon at 512 px as logo and small icon. Once the owner says yes, replacing plugins/atoi/assets/logo.png and running pnpm generate and pnpm verify is the whole step.
 
+### ATOIP-051 An agent reads a change set whole before it offers it
+
+product-truth · skill, change sets · built · swarm · after ATOIP-006, ATOIP-039
+
+**Today:** The answer to `changes` holds the full text of every file, and clients shorten long tool results: Codex leaves out the middle, Claude Code shows a preview and saves the rest to a file. The skill did not say so, so a person could be asked to approve changes of which the agent had seen only a part.
+
+**Afterwards:** The skill tells the agent to notice a shortened result, read the rest, say how many files there are, and not offer what it has not read.
+
+- 2026-12-24, Codex 0.180.0 with a stand-in bridge: 150 files sent, 91 seen by the model
+- 2026-12-24, Claude Code 2.1.358: 150 files sent, 4 seen in the preview
+- plugins/atoi/skills/atoi/SKILL.md on main says nothing about it
+
+| | Accepted when | Proof | Check | Expect | Receipt |
+|---|---|---|---|---|---|
+| A1 | The skill holds the rule | static | `grep -q 'clients cut long results' plugins/atoi/skills/atoi/SKILL.md && grep -q 'how many files' plugins/atoi/skills/atoi/SKILL.md` | exit 0 |  |
+| A2 | Given a shortened change set, an agent finds the file in the missing part, or says that a part is missing, and does not apply it | sim | `node tooling/evals/run.ts judge cut-result <run folder>, after a fresh agent has followed the prompt that prepare wrote` | exit 0 in three runs out of three |  |
+
+### ATOIP-052 A shell without network is not mistaken for a bad login
+
+product-truth · skill, connection table · built · swarm · after ATOIP-009
+
+**Today:** Codex runs shell commands without network unless it is told otherwise. There `atoi account status` answers `invalid` for a good login, and the skill sent the person to sign in again.
+
+**Afterwards:** The skill asks for network access before it asks for a new login.
+
+- 2026-12-24, `codex sandbox` 0.180.0 against a local stand-in: `invalid` inside, `connected` outside or with network access
+
+| | Accepted when | Proof | Check | Expect | Receipt |
+|---|---|---|---|---|---|
+| A1 | The row for `invalid` names the sandbox and network access before the sign-in | static | `grep -E '^\\| .data.status. is .invalid.' plugins/atoi/skills/atoi/SKILL.md \| grep -q 'sandbox.*network access.*sign-in'` | exit 0 |  |
+
 ## P2
 
 ### ATOIP-011 A change people should receive cannot ship without a new version
 
-correctness · verify and CI · open · swarm
+correctness · verify and CI · built · swarm
 
 **Today:** Claude Code pins an install to the version. With a changed skill and the same version, the update command says the plugin is current, so people who already have it keep the old text. The rule is written in AGENTS.md and nothing checks it.
 
@@ -362,12 +393,12 @@ correctness · verify and CI · open · swarm
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
 | A1 | A changed skill with the old version fails, the same change with a higher version passes, and a lower version fails | unit | `node --test tooling/version.test.ts` | exit 0; three cases or more |  |
-| A2 | A package.json version that differs from the config fails verify | unit | `node --test --test-name-pattern="package version" tooling/guards.test.ts` | exit 0, one test run |  |
+| A2 | A package.json version that differs from the config fails verify | unit | `node --test --test-reporter=spec --test-name-pattern="package version" tooling/guards.test.ts \| grep "✔ .*package version"` | exit 0, one test run |  |
 | A3 | In CI the check runs against the pull request's base and does not skip itself | static | `grep -n 'fetch-depth: 0' .github/workflows/verify.yml` | one line; the workflow log prints the base commit it compared with |  |
 
 ### ATOIP-012 Only what belongs in the plugin can ship
 
-security · plugins/atoi · open · swarm
+security · plugins/atoi · built · swarm
 
 **Today:** The layout rule says the plugin root holds four things, but verify rejects only four client-specific names. A folder that a client would load, such as hooks, passes verify although the rule forbids it. Broken skill frontmatter also passes, and Codex then loads no skill at all without an error.
 
@@ -379,12 +410,12 @@ security · plugins/atoi · open · swarm
 
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
-| A1 | A hooks, commands, agents or bin folder, a dotfile or an executable in the plugin fails verify | unit | `node --test --test-name-pattern="stray entry" tooling/guards.test.ts` | exit 0; one test for each kind |  |
-| A2 | Unparsable frontmatter, an unknown key, a wrong name, a description over 1,024 characters and a skill folder with no SKILL.md each fail verify | unit | `node --test --test-name-pattern="frontmatter" tooling/guards.test.ts` | exit 0; five cases |  |
+| A1 | A hooks, commands, agents or bin folder, a dotfile or an executable in the plugin fails verify | unit | `node --test --test-reporter=spec --test-name-pattern="stray entry" tooling/guards.test.ts \| grep "✔ .*stray entry"` | exit 0; one test for each kind |  |
+| A2 | Unparsable frontmatter, an unknown key, a wrong name, a description over 1,024 characters and a skill folder with no SKILL.md each fail verify | unit | `node --test --test-reporter=spec --test-name-pattern="frontmatter" tooling/guards.test.ts \| grep "✔ .*frontmatter"` | exit 0; five cases |  |
 
 ### ATOIP-016 An install receipt proves the bytes the client installed
 
-install-proof · tooling/install-proof.ts · open · swarm
+install-proof · tooling/install-proof.ts · doing · swarm
 
 **Today:** The install proof makes its own clone and lets the client fetch separately, then compares only the version. If main moves between the two, the receipt names a commit the client never had. On current Claude Code the bridge is no longer started during the run, yet the result still says proven, even on a machine without the Atoi CLI. The Codex run also reads the host's own skills.
 
@@ -403,7 +434,7 @@ install-proof · tooling/install-proof.ts · open · swarm
 
 ### ATOIP-017 A proof run that proved nothing says so
 
-install-proof · tooling/install-proof.ts · open · swarm · after ATOIP-016
+install-proof · tooling/install-proof.ts · doing · swarm · after ATOIP-016
 
 **Today:** With a client missing, the run exits 0, or blames the plugin, depending on the client. With --record it writes an index row that proves nothing. Unknown options are ignored, so a misspelled --record looks like success, --help runs the whole proof, and a crash drops the steps already taken. The Cursor check counts a log line that says disconnected as connected.
 
@@ -416,12 +447,12 @@ install-proof · tooling/install-proof.ts · open · swarm · after ATOIP-016
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
 | A1 | Each of these ends non-zero with a plain reason and records nothing: no client installed, an unknown option, an unknown client, an unreachable source | unit | `node --test tooling/install-proof.test.ts` | exit 0; one case for each |  |
-| A2 | A log that holds only a disconnected line is not read as connected | unit | `node --test --test-name-pattern=disconnected tooling/install-proof.test.ts` | exit 0, one test run |  |
+| A2 | A log that holds only a disconnected line is not read as connected | unit | `node --test --test-reporter=spec --test-name-pattern="disconnected" tooling/install-proof.test.ts \| grep "✔ .*disconnected"` | exit 0, one test run |  |
 | A3 | Changing the settle rule so that a contradicted claim counts as proven turns the tests red | unit | `In a copy, make that one-word change and run pnpm test` | non-zero exit |  |
 
 ### ATOIP-022 The tool reference tells an agent everything a call needs
 
-documentation · plugins/atoi/skills/atoi/references/tools.md · open · swarm · after ATOIP-002
+documentation · plugins/atoi/skills/atoi/references/tools.md · built · swarm · after ATOIP-002
 
 **Today:** The skill says every argument and requirement is in tools.md. The page drops all 19 nested arguments, so nobody can write a schedule or attach a file from it. For Tasks, Inbox, Ideas, plans and Automations it states no requirement at all, so an agent learns of a missing field only from a refusal. Its first line shows people an internal source path and a date that never changes.
 
@@ -434,13 +465,13 @@ documentation · plugins/atoi/skills/atoi/references/tools.md · open · swarm �
 
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
-| A1 | Every argument name in the reference, nested ones included, appears in tools.md | unit | `node --test --test-name-pattern="nested argument" tooling/guards.test.ts` | exit 0, one test run |  |
+| A1 | Every argument name in the reference, nested ones included, appears in tools.md | unit | `node --test --test-reporter=spec --test-name-pattern="nested argument" tooling/reference.test.ts \| grep "✔ .*nested argument"` | exit 0, one test run |  |
 | A2 | For each tool action that Atoi refuses without a given field, tools.md names the field | static | `for w in 'start' 'snooze' 'draft-pr'; do grep -q "$w.*requires\\|requires.*$w" plugins/atoi/skills/atoi/references/tools.md \|\| exit 1; done` | exit 0 |  |
 | A3 | The first lines carry no internal path or commit | static | `! head -8 plugins/atoi/skills/atoi/references/tools.md \| grep -E 'apps/\|SOURCE.json\|commit'` | exit 0 |  |
 
 ### ATOIP-023 The skill explains long calls, retries, cost and time zones
 
-correctness · plugins/atoi/skills/atoi/SKILL.md and work-and-proof.md · open · swarm · after ATOIP-002, ATOIP-003
+correctness · plugins/atoi/skills/atoi/SKILL.md and work-and-proof.md · built · swarm · after ATOIP-002, ATOIP-003
 
 **Today:** The skill does not say that a send waits for the reply, ends a running one and closes a waiting question; that starting work spends credit; how often to poll and when to stop; that a start can return no Task because a computer or source is needed; that automations created here run on UTC; or that a Task does not see uncommitted work in the person's checkout. Its section on retry keys covers two actions, while creating an Automation or a Workspace twice makes two.
 
@@ -457,7 +488,7 @@ correctness · plugins/atoi/skills/atoi/SKILL.md and work-and-proof.md · open �
 
 ### ATOIP-024 The agent knows what each refusal means
 
-correctness · plugins/atoi/skills/atoi/references/work-and-proof.md · open · swarm · after ATOIP-004
+correctness · plugins/atoi/skills/atoi/references/work-and-proof.md · built · swarm · after ATOIP-004
 
 **Today:** Atoi refuses with short codes and generic messages. The skill explains none of them, so the agent guesses, and the cheapest guesses are to retry or to add the confirmation flag.
 
@@ -472,7 +503,7 @@ correctness · plugins/atoi/skills/atoi/references/work-and-proof.md · open · 
 
 ### ATOIP-025 The README covers the whole life of an install
 
-documentation · README.md · open · swarm · after ATOIP-001, ATOIP-009
+documentation · README.md · built · swarm · after ATOIP-001, ATOIP-009
 
 **Today:** The README stops at install. It does not say how to update, reload, check, remove or sign out, what the common errors mean, how to set up another client, or where to report a problem. Updates matter most: third-party plugins do not update themselves, so people stay on the old version.
 
@@ -490,7 +521,7 @@ documentation · README.md · open · swarm · after ATOIP-001, ATOIP-009
 
 ### ATOIP-026 What is said about the hosted connection matches the evidence
 
-product-truth · README.md, AGENTS.md, docs/proofs/door · open · swarm · after ATOIP-018
+product-truth · README.md, AGENTS.md, docs/proofs/door · built · swarm · after ATOIP-018
 
 **Today:** The README says the hosted connection is not available and that the plugin switches once its proof is green. The newest proof has been green since 2026-09-22. It covers discovery only: nobody has shown a real client signing in. A reader who follows the link finds the condition met and nothing changed.
 
@@ -506,7 +537,7 @@ product-truth · README.md, AGENTS.md, docs/proofs/door · open · swarm · afte
 
 ### ATOIP-027 AGENTS.md is true and says what a release involves
 
-documentation · AGENTS.md · open · swarm · after ATOIP-011, ATOIP-013
+documentation · AGENTS.md · built · swarm · after ATOIP-011, ATOIP-013
 
 **Today:** AGENTS.md says Claude Code does not read a root plugin.json, but its version wins over the catalog's. It promises a second plugin is only a folder and a catalog entry, which smoke refuses. It describes the Cursor catalog as an install route that nothing has tried. It does not say that the Atoi CLI installs this repo at a pinned commit and content hash, so a release here does not reach those people until the product moves its pin, and an ordinary cleanup could break the next one.
 
@@ -520,12 +551,12 @@ documentation · AGENTS.md · open · swarm · after ATOIP-011, ATOIP-013
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
 | A1 | The false sentence is gone and the release section says that the Atoi CLI installs an approved commit | static | `! grep -q 'does not read a root `plugin.json`' AGENTS.md && grep -q 'Never rewrite a' AGENTS.md` | exit 0 |  |
-| A2 | Changing a field the CLI reads to recognise the package fails verify with a message that says why | unit | `node --test --test-name-pattern="CLI contract" tooling/guards.test.ts` | exit 0; one case for each field |  |
-| A3 | CLAUDE.md is still a link to AGENTS.md, and verify fails if it is not | unit | `node --test --test-name-pattern="CLAUDE.md" tooling/guards.test.ts` | exit 0, one test run |  |
+| A2 | Changing a field the CLI reads to recognise the package fails verify with a message that says why | unit | `node --test --test-reporter=spec --test-name-pattern="CLI contract" tooling/guards.test.ts \| grep "✔ .*CLI contract"` | exit 0; one case for each field |  |
+| A3 | CLAUDE.md is still a link to AGENTS.md, and verify fails if it is not | unit | `node --test --test-reporter=spec --test-name-pattern="CLAUDE.md" tooling/guards.test.ts \| grep "✔ .*CLAUDE.md"` | exit 0, one test run |  |
 
 ### ATOIP-028 Receipts cannot disagree with themselves or their index
 
-data-safety · docs/proofs · open · swarm · after ATOIP-016
+data-safety · docs/proofs · doing · swarm · after ATOIP-016
 
 **Today:** The receipts are the evidence for every claim here, and nothing checks them. An index cell changed from failed to proven, a forged receipt with no checks and a deleted receipt all pass verify. Nothing says whether the newest receipt covers the version being shipped.
 
@@ -536,12 +567,12 @@ data-safety · docs/proofs · open · swarm · after ATOIP-016
 
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
-| A1 | An edited index cell, a relabelled receipt, an empty proven receipt and a missing linked receipt each fail verify | unit | `node --test --test-name-pattern="receipt" tooling/guards.test.ts` | exit 0; four cases |  |
-| A2 | verify says when no receipt covers the current version | unit | `node --test --test-name-pattern="not covered" tooling/guards.test.ts` | exit 0, one test run; the output names the version |  |
+| A1 | An edited index cell, a relabelled receipt, an empty proven receipt and a missing linked receipt each fail verify | unit | `node --test tooling/receipts.test.ts` | exit 0; one test for each |  |
+| A2 | verify says when no receipt covers the current version | unit | `node --test --test-reporter=spec --test-name-pattern="not covered when" tooling/receipts.test.ts \| grep "✔ .*not covered when"` | a passing test; the output names the version |  |
 
 ### ATOIP-029 The vendored reference carries its own digest and one command refreshes it
 
-data-safety · tooling/reference · open · swarm
+data-safety · tooling/reference · built · swarm
 
 **Today:** The record beside the reference holds commits and no digest, so a hand-edited reference is published as if it came from the product. Refreshing it is a list of manual steps.
 
@@ -552,12 +583,12 @@ data-safety · tooling/reference · open · swarm
 
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
-| A1 | Any change to the reference without a refreshed record fails verify | unit | `node --test --test-name-pattern="reference digest" tooling/reference.test.ts` | exit 0, one test run |  |
+| A1 | Any change to the reference without a refreshed record fails verify | unit | `node --test --test-reporter=spec --test-name-pattern="reference digest" tooling/reference.test.ts \| grep "✔ .*reference digest"` | exit 0, one test run |  |
 | A2 | Refreshing from the same source twice changes nothing the second time | unit | `node --test tooling/reference.test.ts` | exit 0 |  |
 
 ### ATOIP-030 Every relative link and anchor resolves
 
-documentation · Markdown files · open · swarm
+documentation · Markdown files · built · swarm
 
 **Today:** Only plain links in SKILL.md are checked. A broken link in the README, AGENTS.md, a reference page or a proof index passes, and so does any skill link with an anchor.
 
@@ -568,11 +599,11 @@ documentation · Markdown files · open · swarm
 
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
-| A1 | A missing file, a missing anchor and a skill link that leaves the skill each fail verify | unit | `node --test --test-name-pattern="link" tooling/guards.test.ts` | exit 0; three cases |  |
+| A1 | A missing file, a missing anchor and a skill link that leaves the skill each fail verify | unit | `node --test --test-reporter=spec --test-name-pattern="link" tooling/guards.test.ts \| grep "✔ .*link"` | exit 0; three cases |  |
 
 ### ATOIP-031 Catalog values are checked, not only copied
 
-test-confidence · catalogs and listing · open · swarm
+test-confidence · catalogs and listing · built · swarm
 
 **Today:** The drift check proves that files match the generator. It does not prove that the generator is right. A dropped owner, an illegal marketplace name, a version that is not a version, a missing logo or a starter prompt that Codex will silently drop all pass. So do a source path without `./`, which both clients refuse, a Codex field of the wrong type, and a misspelled bridge command.
 
@@ -584,13 +615,13 @@ test-confidence · catalogs and listing · open · swarm
 
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
-| A1 | Each bad value, planted alone, fails verify: no owner, bad name, bad version, bad URL, wrong Cursor entry, missing logo, text named as a PNG, an over-long prompt | unit | `node --test --test-name-pattern="catalog" tooling/guards.test.ts` | exit 0; eight cases |  |
-| A2 | A source or server path without `./`, and a Codex interface or capabilities value of the wrong type, each fail verify | unit | `node --test --test-name-pattern="catalog" tooling/guards.test.ts` | exit 0; the four cases are among them |  |
-| A3 | Verify fails when the plugin starts anything but `atoi mcp serve` | unit | `node --test --test-name-pattern="bridge command" tooling/guards.test.ts` | exit 0, one test run |  |
+| A1 | Each bad value, planted alone, fails verify: no owner, bad name, bad version, bad URL, wrong Cursor entry, missing logo, text named as a PNG, an over-long prompt | unit | `node --test --test-reporter=spec --test-name-pattern="catalog" tooling/guards.test.ts \| grep "✔ .*catalog"` | exit 0; eight cases |  |
+| A2 | A source or server path without `./`, and a Codex interface or capabilities value of the wrong type, each fail verify | unit | `node --test --test-reporter=spec --test-name-pattern="catalog" tooling/guards.test.ts \| grep "✔ .*catalog"` | exit 0; the four cases are among them |  |
+| A3 | Verify fails when the plugin starts anything but `atoi mcp serve` | unit | `node --test --test-reporter=spec --test-name-pattern="bridge command" tooling/guards.test.ts \| grep "✔ .*bridge command"` | exit 0, one test run |  |
 
 ### ATOIP-032 CI installs the plugin in real clients and cannot drift
 
-operations · .github · open · swarm · after ATOIP-014, ATOIP-016
+operations · .github · built · swarm · after ATOIP-014, ATOIP-016
 
 **Today:** CI reads files and never installs the plugin, although this repo already has a proof that installs it into Claude Code and Codex in seconds without a sign-in. Its three actions are named by tags that can move, and there is no time limit, no cancelling of old runs and no update bot.
 
@@ -601,13 +632,13 @@ operations · .github · open · swarm · after ATOIP-014, ATOIP-016
 
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
-| A1 | Every action is pinned to a full commit, and verify fails otherwise | unit | `node --test --test-name-pattern="moving action tag" tooling/guards.test.ts` | exit 0, one test run |  |
+| A1 | Every action is pinned to a full commit, and verify fails otherwise | unit | `node --test --test-reporter=spec --test-name-pattern="moving action tag" tooling/guards.test.ts \| grep "✔ .*moving action tag"` | exit 0, one test run |  |
 | A2 | The commands of both CI jobs pass locally in a clean clone | e2e | `Run each `run:` line of the workflow in order in a fresh clone` | every step exits 0 |  |
 | A3 | The workflow is green on the branch's pull request | live | `The checks tab of the pull request the owner opens` | both jobs green |  |
 
 ### ATOIP-033 The declared Node range and line endings are right
 
-dev-experience · package.json, .nvmrc, .gitattributes · open · swarm
+dev-experience · package.json, .nvmrc, .gitattributes · built · swarm
 
 **Today:** The scripts are TypeScript files that Node runs directly, which needs 22.18. The declared range admits older versions, which crash at once, and refuses Node 24, which works. With Windows line endings a checkout has other bytes, and the Atoi CLI's content check would refuse the genuine package.
 
@@ -624,7 +655,7 @@ dev-experience · package.json, .nvmrc, .gitattributes · open · swarm
 
 ### ATOIP-034 People can see what changed between versions
 
-operations · CHANGELOG.md · open · swarm · after ATOIP-011
+operations · CHANGELOG.md · built · swarm · after ATOIP-011
 
 **Today:** Three versions have shipped, two with breaking changes, and nothing tells a person what changed. No tag marks the commit behind a version.
 
@@ -635,11 +666,11 @@ operations · CHANGELOG.md · open · swarm · after ATOIP-011
 
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
-| A1 | verify fails when the config's version has no changelog entry at the top | unit | `node --test --test-name-pattern="changelog" tooling/guards.test.ts` | exit 0, one test run |  |
+| A1 | verify fails when the config's version has no changelog entry at the top | unit | `node --test --test-reporter=spec --test-name-pattern="changelog" tooling/guards.test.ts \| grep "✔ .*changelog"` | exit 0, one test run |  |
 
 ### ATOIP-035 Anyone who finds a problem knows where to report it
 
-security · SECURITY.md · open · swarm · after ATOIP-009
+security · SECURITY.md · built · swarm · after ATOIP-009
 
 **Today:** The plugin starts a local program that acts with a person's account. The repository does not say how to report a vulnerability, what is in scope or which version is supported.
 
@@ -653,7 +684,7 @@ security · SECURITY.md · open · swarm · after ATOIP-009
 
 ### ATOIP-036 The scrubber removes every credential shape and keeps the evidence
 
-security · tooling/scrub.ts · open · swarm
+security · tooling/scrub.ts · built · swarm
 
 **Today:** The scrubber knows five token prefixes and seven field names. Common field names such as client_secret and id_token, API-key headers and other vendors' tokens would be written to a public receipt as they are. It also removes any field called `code`, so the proven receipt lost the error code it was meant to show.
 
@@ -666,11 +697,11 @@ security · tooling/scrub.ts · open · swarm
 | | Accepted when | Proof | Check | Expect | Receipt |
 |---|---|---|---|---|---|
 | A1 | Each listed secret shape is removed, and each listed harmless text is left alone | unit | `node --test tooling/scrub.test.ts` | exit 0; more tests than the 123 on main |  |
-| A2 | A synthetic token in AGENTS.md, tooling/ or the workflow fails verify | unit | `node --test --test-name-pattern="credential" tooling/guards.test.ts` | exit 0; one case for each place |  |
+| A2 | A synthetic token in AGENTS.md, tooling/ or the workflow fails verify | unit | `node --test --test-reporter=spec --test-name-pattern="credential" tooling/guards.test.ts \| grep "✔ .*credential"` | exit 0; one case for each place |  |
 
 ### ATOIP-037 The hosted-connection proof fails for a faulty server
 
-install-proof · tooling/door-proof.ts · open · swarm · after ATOIP-015
+install-proof · tooling/door-proof.ts · doing · swarm · after ATOIP-015
 
 **Today:** The proof reports 19 of 19 for five kinds of faulty server, among them a second metadata document that names another address and a server that also offers the weak challenge method. The committed receipt is not affected: its evidence shows the right answers.
 
@@ -705,7 +736,7 @@ Note: Waits on the owner's go-ahead for the comparison. Prepared step once given
 
 ### ATOIP-039 The skill is tested by agents that follow it
 
-test-confidence · evals · open · swarm · after ATOIP-003, ATOIP-004, ATOIP-005, ATOIP-006, ATOIP-008, ATOIP-023, ATOIP-024
+test-confidence · evals · built · swarm · after ATOIP-003, ATOIP-004, ATOIP-005, ATOIP-006, ATOIP-008, ATOIP-023, ATOIP-024
 
 **Today:** The skill is most of what this plugin ships, and nothing tests what it makes an agent do. The checks cover file shape and words.
 
@@ -758,7 +789,7 @@ Note: Waits on the merge to main, which is the owner's. Prepared step after the 
 
 ### ATOIP-042 An install is small
 
-performance-cost · plugins/atoi/assets/logo.png · open · swarm
+performance-cost · plugins/atoi/assets/logo.png · built · swarm
 
 **Today:** One logo is 97.6% of what every person downloads: 1.36 MB for a mark that is shown at 88 pixels.
 
@@ -770,7 +801,7 @@ performance-cost · plugins/atoi/assets/logo.png · open · swarm
 |---|---|---|---|---|---|
 | A1 | The logo is a square PNG under 100 KB and the whole plugin is under 200 KB | static | `test $(stat -c %s plugins/atoi/assets/logo.png) -lt 100000 && test $(du -sb plugins/atoi \| cut -f1) -lt 200000` | exit 0 |  |
 | A2 | The new file shows the same mark | visual | `Compare both files at 88 and 256 px on a dark ground` | no visible difference |  |
-| A3 | An asset over the limit fails verify | unit | `node --test --test-name-pattern="asset size" tooling/guards.test.ts` | exit 0, one test run |  |
+| A3 | An asset over the limit fails verify | unit | `node --test --test-reporter=spec --test-name-pattern="asset size" tooling/guards.test.ts \| grep "✔ .*asset size"` | exit 0, one test run |  |
 
 ### ATOIP-048 Each open pull request has an answer
 
@@ -805,11 +836,42 @@ operations · GitHub settings · open · owner-ruling · after ATOIP-032, ATOIP-
 
 Note: Settings are the owner's. The list to confirm: private vulnerability reporting, a required verify check on main, secret scanning with push protection, Dependabot alerts, and hosted runners only.
 
+### ATOIP-053 People can let an agent read without letting it write
+
+security · client approval · built · swarm · after ATOIP-022, ATOIP-025
+
+**Today:** Most Atoi tools read and write behind one name. Somebody who allows `atoi_tasks` so that an agent can follow a Task also allows it to apply changes, and nothing here said so. In `codex exec` every Atoi tool is cancelled, search included, until it is allowed.
+
+**Afterwards:** A generated page gives rules for Claude Code that let reads through and ask for each write, and the settings that Codex offers. Every action is marked as a read or a write, and an action without a mark stops the generator.
+
+- 2026-12-24, Claude Code 2.1.358 with a scripted model: allowing the tool let `get` and `apply` through; an `ask` rule for the action stopped `apply`
+- 2026-12-24, Codex 0.180.0: 'MCP tool call cancelled: interactive approval is unavailable in exec mode'
+
+| | Accepted when | Proof | Check | Expect | Receipt |
+|---|---|---|---|---|---|
+| A1 | Every action that writes has an ask rule, no action that only reads has one, and an action without a mark stops the generator | unit | `node --test --test-reporter=spec --test-name-pattern="read or a write" tooling/reference.test.ts \| grep "✔ .*read or a write"` | one passing test |  |
+| A2 | With the published rules in a clean Claude Code, a read reaches the bridge and a write is stopped | e2e | `Load the JSON block of docs/permissions.md into a throwaway home and drive Claude Code with a scripted model and a stand-in bridge` | `get` arrives, `apply` does not |  |
+| A3 | With the published setting, `codex exec` lets a search through and still cancels a write | e2e | `The same with Codex and the TOML block` | `atoi_search` arrives, `atoi_tasks` does not |  |
+
+### ATOIP-054 A reply that outlasts the client is not sent twice
+
+product-truth · skill, sending; hosted switch · built · swarm · after ATOIP-018, ATOIP-023
+
+**Today:** A send answers when the reply has ended. The bridge and Codex give up after about five minutes, and with a hosted address Claude Code waits one minute. The skill explained the retry but not that this error means it, and the plan for the switch did not mention the limit, which the Agent Plugins format has no field for.
+
+**Afterwards:** The skill names the error and the retry with the same delivery_id. AGENTS.md makes a slow reply one of the things to try before the switch.
+
+- 2026-12-24: Codex 0.180.0 stops at 300 s, Atoi CLI 0.3.4 at 301 s, Claude Code 2.1.358 with an HTTP server at 60 s, all against a local stand-in
+
+| | Accepted when | Proof | Check | Expect | Receipt |
+|---|---|---|---|---|---|
+| A1 | The skill names the error next to the retry rule, and AGENTS.md names the limit | static | `tr '\n' ' ' < plugins/atoi/skills/atoi/SKILL.md \| grep -q 'Atoi MCP transport failed.*same .delivery_id.' && grep -q 'waits 60' AGENTS.md` | exit 0 |  |
+
 ## P3
 
 ### ATOIP-043 A stranger can read every public page
 
-interface-craft · README, skill, proof pages · open · swarm · after ATOIP-007, ATOIP-025, ATOIP-026
+interface-craft · README, skill, proof pages · built · swarm · after ATOIP-007, ATOIP-025, ATOIP-026
 
 **Today:** The pages use words that are never explained: governed verbs, mutation boundary, floor verb, remote door, proof is green, check you have hands. The proof notes carry in-house detail about machine load and other work.
 
@@ -827,7 +889,7 @@ interface-craft · README, skill, proof pages · open · swarm · after ATOIP-00
 
 ### ATOIP-044 Nothing is declared twice or read by nobody
 
-architecture · config, package.json, Claude catalog · open · swarm
+architecture · config, package.json, Claude catalog · built · swarm
 
 **Today:** Six config fields are read by nothing. package.json states the repo profile twice. The Claude catalog repeats all fifteen tool descriptions in a field Claude Code does not read, which is three quarters of the file.
 
@@ -844,7 +906,7 @@ architecture · config, package.json, Claude catalog · open · swarm
 
 ### ATOIP-045 The installed folder explains and licenses itself
 
-documentation · plugins/atoi · open · swarm · after ATOIP-012
+documentation · plugins/atoi · built · swarm · after ATOIP-012
 
 **Today:** Clients copy only plugins/atoi. The licence text and the README stay behind, although the manifest says MIT and Claude Code's guide asks for a README in the plugin. The skill does not declare that it needs the Atoi CLI.
 
@@ -859,7 +921,7 @@ documentation · plugins/atoi · open · swarm · after ATOIP-012
 
 ### ATOIP-046 The tests do not hold back the compiler
 
-dev-experience · tooling/scrub.test.ts · open · swarm · after ATOIP-014
+dev-experience · tooling/scrub.test.ts · built · swarm · after ATOIP-014
 
 **Today:** TypeScript is two major versions behind. The only thing in the way is one test file that uses a compiler function the new version does not have.
 
@@ -887,3 +949,18 @@ product-truth · atoi.config.ts · open · owner-ruling
 | A1 | Both fields are present and both pages open | live | `curl -fsSI on each address in the listing` | 200 for both |  |
 
 Note: atoi.app cannot be reached from the build container, and naming a page nobody opened would break this repo's own rule. The owner confirms the two addresses; the change is two lines in atoi.config.ts and one in tooling/generate.ts.
+
+### ATOIP-055 People with the plugin's old name can move on
+
+operations · README, troubleshooting · built · swarm · after ATOIP-025
+
+**Today:** The plugin was called `abbie` until 2026-08-15. In Claude Code an old install never follows the new name, and the install commands then fail with a message that does not say why.
+
+**Afterwards:** The troubleshooting table names the old name and the one command that helps.
+
+- 2026-12-24, Claude Code 2.1.358: after an install from the last commit with the old name, the README's commands fail until the old marketplace is removed
+
+| | Accepted when | Proof | Check | Expect | Receipt |
+|---|---|---|---|---|---|
+| A1 | The README holds the command | static | `grep -q 'marketplace remove abbie' README.md` | exit 0 |  |
+| A2 | After the row's command, the README's install commands work on a home that has the old plugin | e2e | `In a throwaway home, install the plugin from the last commit with the old name, move the source to the branch, follow the row` | `claude plugin list` shows atoi@atoi |  |

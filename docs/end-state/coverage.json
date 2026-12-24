@@ -303,11 +303,12 @@
       ]
     },
     {
-      "glob": "tooling/{plant,guards.test}.ts",
+      "glob": "tooling/{plant,guards.test,version.test}.ts",
       "reader": "main session",
       "depth": "full",
       "verdict": "items",
       "items": [
+        "ATOIP-011",
         "ATOIP-014"
       ]
     },
@@ -412,7 +413,8 @@
       "depth": "generated",
       "verdict": "items",
       "items": [
-        "ATOIP-007"
+        "ATOIP-007",
+        "ATOIP-053"
       ]
     },
     {

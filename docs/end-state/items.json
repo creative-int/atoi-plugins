@@ -206,7 +206,7 @@
           "id": "A3",
           "statement": "verify fails when an unproven npm install route is added to the README or config",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"unproven npm route\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"unproven npm route\" tooling/guards.test.ts | grep \"✔ .*unproven npm route\"",
           "expect": "exit 0, one test run",
           "counterexample": "Adding `npm install -g @creative-int/atoi-cli` back to atoi.config.ts"
         },
@@ -218,8 +218,9 @@
           "expect": "exit 0 and a version of 0.3.4 or newer"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-002",
@@ -266,8 +267,9 @@
           "expect": "exit 0, no line printed"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-003",
@@ -309,7 +311,7 @@
           "id": "A2",
           "statement": "verify fails when hand-written text names a Task state Atoi does not return",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"unknown Task state\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"unknown Task state\" tooling/guards.test.ts | grep \"✔ .*unknown Task state\"",
           "expect": "exit 0, one test run",
           "counterexample": "Putting `paused` back in the state table"
         },
@@ -322,8 +324,9 @@
           "counterexample": "The skill at e063947, whose step 4 tells the agent to call continue"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-004",
@@ -376,8 +379,9 @@
           "counterexample": "The skill at e063947, which gives no route"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-005",
@@ -416,7 +420,7 @@
           "id": "A2",
           "statement": "verify fails when the skill passes an argument to a tool that does not declare it",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"argument the tool does not declare\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"argument the tool does not declare\" tooling/guards.test.ts | grep \"✔ .*argument the tool does not declare\"",
           "expect": "exit 0, one test run",
           "counterexample": "An example calling `atoi_inbox` with `workspace_id`"
         },
@@ -429,8 +433,9 @@
           "counterexample": "The skill at e063947"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-006",
@@ -485,8 +490,9 @@
           "counterexample": "The skill at e063947, which never reports a base revision"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-007",
@@ -536,13 +542,14 @@
           "id": "A3",
           "statement": "verify fails when one of the retired promises comes back",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"retired promise\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"retired promise\" tooling/guards.test.ts | grep \"✔ .*retired promise\"",
           "expect": "exit 0, one test run",
           "counterexample": "Restoring the sentence from README.md:21-23"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-008",
@@ -595,8 +602,9 @@
           "counterexample": "The skill at e063947, which has no rule for sends"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-009",
@@ -653,8 +661,9 @@
           "counterexample": "The table at e063947, which expects login-required from the probe"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-010",
@@ -688,7 +697,7 @@
           "id": "A1",
           "statement": "Each kind of false statement, planted alone in a copy of the repo, makes the check fail and name the file and line",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"teaches\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"teaches\" tooling/guards.test.ts | grep \"✔ .*teaches\"",
           "expect": "exit 0; one test each for tool, action, argument, state, command, flag, example and tool count",
           "counterexample": "The check at e063947, under which all eight plants pass"
         },
@@ -696,7 +705,7 @@
           "id": "A2",
           "statement": "A second skill naming an unknown tool fails verify",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"second skill\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"second skill\" tooling/guards.test.ts | grep \"✔ .*second skill\"",
           "expect": "exit 0, one test run",
           "counterexample": "tooling/smoke.ts at e063947, which reads a fixed list of files"
         },
@@ -709,8 +718,9 @@
           "counterexample": "A list with one verb removed"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-011",
@@ -753,7 +763,7 @@
           "id": "A2",
           "statement": "A package.json version that differs from the config fails verify",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"package version\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"package version\" tooling/guards.test.ts | grep \"✔ .*package version\"",
           "expect": "exit 0, one test run",
           "counterexample": "package.json at 9.9.9"
         },
@@ -765,8 +775,9 @@
           "expect": "one line; the workflow log prints the base commit it compared with"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-012",
@@ -798,7 +809,7 @@
           "id": "A1",
           "statement": "A hooks, commands, agents or bin folder, a dotfile or an executable in the plugin fails verify",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"stray entry\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"stray entry\" tooling/guards.test.ts | grep \"✔ .*stray entry\"",
           "expect": "exit 0; one test for each kind",
           "counterexample": "tooling/smoke.ts at e063947, which passes all of them"
         },
@@ -806,13 +817,14 @@
           "id": "A2",
           "statement": "Unparsable frontmatter, an unknown key, a wrong name, a description over 1,024 characters and a skill folder with no SKILL.md each fail verify",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"frontmatter\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"frontmatter\" tooling/guards.test.ts | grep \"✔ .*frontmatter\"",
           "expect": "exit 0; five cases",
           "counterexample": "The two regular expressions at tooling/smoke.ts:158-161"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-013",
@@ -856,7 +868,7 @@
           "id": "A2",
           "statement": "A long description, a changed name or a changed repository fails verify",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"server.json\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"server.json\" tooling/guards.test.ts | grep \"✔ .*server.json\"",
           "expect": "exit 0; three cases",
           "counterexample": "The generator at e063947 with any of the three changes"
         },
@@ -868,8 +880,9 @@
           "expect": "one line"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-014",
@@ -922,9 +935,10 @@
           "expect": "under 60 seconds of wall time"
         }
       ],
-      "status": "open",
+      "status": "built",
       "receipts": [],
-      "note": "Pull request #3 did the first step for the credential suite. Its one commit is taken here with its author kept, so that merging the pull request first changes nothing."
+      "note": "Pull request #3 did the first step for the credential suite. Its one commit is taken here with its author kept, so that merging the pull request first changes nothing.",
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-015",
@@ -964,14 +978,15 @@
           "id": "A2",
           "statement": "A home path in any common form, planted in AGENTS.md, tooling/ or the skill, fails verify",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"private path\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"private path\" tooling/guards.test.ts | grep \"✔ .*private path\"",
           "expect": "exit 0; one case for each form",
           "counterexample": "The scan at tooling/smoke.ts:212"
         }
       ],
-      "status": "open",
+      "status": "built",
       "receipts": [],
-      "note": "Overlaps pull request #5, which replaces the same citation with a runbook. This is a separate change; the owner chooses what else to take from it."
+      "note": "Overlaps pull request #5, which replaces the same citation with a runbook. This is a separate change; the owner chooses what else to take from it.",
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-016",
@@ -1029,8 +1044,9 @@
           "counterexample": "The prover at e063947, whose Codex run lists it"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "doing",
+      "receipts": [],
+      "builtBy": "proofs builder"
     },
     {
       "id": "ATOIP-017",
@@ -1073,7 +1089,7 @@
           "id": "A2",
           "statement": "A log that holds only a disconnected line is not read as connected",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=disconnected tooling/install-proof.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"disconnected\" tooling/install-proof.test.ts | grep \"✔ .*disconnected\"",
           "expect": "exit 0, one test run",
           "counterexample": "The expression at tooling/install-proof.ts:331"
         },
@@ -1086,8 +1102,9 @@
           "counterexample": "e063947, where every check stays green"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "doing",
+      "receipts": [],
+      "builtBy": "proofs builder"
     },
     {
       "id": "ATOIP-018",
@@ -1122,7 +1139,7 @@
           "id": "A1",
           "statement": "With the transport set to remote, verify passes with a complete recent receipt and fails without one, with an older failed one on top, with an empty one, with one older than the limit and with one for another address",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"remote entry\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"remote entry\" tooling/guards.test.ts | grep \"✔ .*remote entry\"",
           "expect": "exit 0; six cases",
           "counterexample": "tooling/smoke.ts at e063947, which refuses the first and, past its fixed comparison, accepts the last three"
         },
@@ -1142,8 +1159,9 @@
           "expect": "prints stdio"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-019",
@@ -1174,7 +1192,7 @@
           "id": "A1",
           "statement": "A workflow that names a self-hosted runner, as a word, in a list, through an expression or through a runner group, fails verify",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"hosted runner\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"hosted runner\" tooling/guards.test.ts | grep \"✔ .*hosted runner\"",
           "expect": "exit 0; four cases",
           "counterexample": "tooling/smoke.ts at e063947, which never reads a workflow"
         },
@@ -1186,8 +1204,9 @@
           "expect": "at least one line"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-020",
@@ -1308,7 +1327,7 @@
           "id": "A1",
           "statement": "Every argument name in the reference, nested ones included, appears in tools.md",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"nested argument\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"nested argument\" tooling/reference.test.ts | grep \"✔ .*nested argument\"",
           "expect": "exit 0, one test run",
           "counterexample": "The generator at e063947, which drops 19"
         },
@@ -1327,8 +1346,9 @@
           "expect": "exit 0"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-023",
@@ -1376,8 +1396,9 @@
           "counterexample": "The skill at e063947, which never mentions UTC"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-024",
@@ -1419,8 +1440,9 @@
           "counterexample": "The skill at e063947"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-025",
@@ -1467,8 +1489,9 @@
           "counterexample": "A copy whose content changed without a version bump, where update keeps the old text"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-026",
@@ -1506,8 +1529,9 @@
           "expect": "exit 0"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-027",
@@ -1551,7 +1575,7 @@
           "id": "A2",
           "statement": "Changing a field the CLI reads to recognise the package fails verify with a message that says why",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"CLI contract\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"CLI contract\" tooling/guards.test.ts | grep \"✔ .*CLI contract\"",
           "expect": "exit 0; one case for each field",
           "counterexample": "server.json with another name at e063947, which passes"
         },
@@ -1559,13 +1583,14 @@
           "id": "A3",
           "statement": "CLAUDE.md is still a link to AGENTS.md, and verify fails if it is not",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"CLAUDE.md\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"CLAUDE.md\" tooling/guards.test.ts | grep \"✔ .*CLAUDE.md\"",
           "expect": "exit 0, one test run",
           "counterexample": "CLAUDE.md replaced by a regular file at e063947, which passes"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-028",
@@ -1599,21 +1624,22 @@
           "id": "A1",
           "statement": "An edited index cell, a relabelled receipt, an empty proven receipt and a missing linked receipt each fail verify",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"receipt\" tooling/guards.test.ts",
-          "expect": "exit 0; four cases",
+          "check": "node --test tooling/receipts.test.ts",
+          "expect": "exit 0; one test for each",
           "counterexample": "tooling/smoke.ts at e063947, which passes all four"
         },
         {
           "id": "A2",
           "statement": "verify says when no receipt covers the current version",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"not covered\" tooling/guards.test.ts",
-          "expect": "exit 0, one test run; the output names the version",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"not covered when\" tooling/receipts.test.ts | grep \"✔ .*not covered when\"",
+          "expect": "a passing test; the output names the version",
           "counterexample": "The output at e063947, which says nothing"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "doing",
+      "receipts": [],
+      "builtBy": "proofs builder"
     },
     {
       "id": "ATOIP-029",
@@ -1645,7 +1671,7 @@
           "id": "A1",
           "statement": "Any change to the reference without a refreshed record fails verify",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"reference digest\" tooling/reference.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"reference digest\" tooling/reference.test.ts | grep \"✔ .*reference digest\"",
           "expect": "exit 0, one test run",
           "counterexample": "tooling/smoke.ts at e063947"
         },
@@ -1658,8 +1684,9 @@
           "counterexample": "A refresh that stamps the time on every run"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-030",
@@ -1688,13 +1715,14 @@
           "id": "A1",
           "statement": "A missing file, a missing anchor and a skill link that leaves the skill each fail verify",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"link\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"link\" tooling/guards.test.ts | grep \"✔ .*link\"",
           "expect": "exit 0; three cases",
           "counterexample": "tooling/smoke.ts at e063947"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-031",
@@ -1727,7 +1755,7 @@
           "id": "A1",
           "statement": "Each bad value, planted alone, fails verify: no owner, bad name, bad version, bad URL, wrong Cursor entry, missing logo, text named as a PNG, an over-long prompt",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"catalog\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"catalog\" tooling/guards.test.ts | grep \"✔ .*catalog\"",
           "expect": "exit 0; eight cases",
           "counterexample": "tooling/smoke.ts at e063947"
         },
@@ -1735,7 +1763,7 @@
           "id": "A2",
           "statement": "A source or server path without `./`, and a Codex interface or capabilities value of the wrong type, each fail verify",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"catalog\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"catalog\" tooling/guards.test.ts | grep \"✔ .*catalog\"",
           "expect": "exit 0; the four cases are among them",
           "counterexample": "In a copy each passes verify and is refused by a real client"
         },
@@ -1743,13 +1771,14 @@
           "id": "A3",
           "statement": "Verify fails when the plugin starts anything but `atoi mcp serve`",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"bridge command\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"bridge command\" tooling/guards.test.ts | grep \"✔ .*bridge command\"",
           "expect": "exit 0, one test run",
           "counterexample": "`atoi mcp server`, which passed verify at e063947"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-032",
@@ -1786,7 +1815,7 @@
           "id": "A1",
           "statement": "Every action is pinned to a full commit, and verify fails otherwise",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"moving action tag\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"moving action tag\" tooling/guards.test.ts | grep \"✔ .*moving action tag\"",
           "expect": "exit 0, one test run",
           "counterexample": ".github/workflows/verify.yml at e063947"
         },
@@ -1806,8 +1835,9 @@
           "expect": "both jobs green"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-033",
@@ -1853,8 +1883,9 @@
           "counterexample": "The same comparison at e063947, which differs"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-034",
@@ -1887,13 +1918,14 @@
           "id": "A1",
           "statement": "verify fails when the config's version has no changelog entry at the top",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"changelog\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"changelog\" tooling/guards.test.ts | grep \"✔ .*changelog\"",
           "expect": "exit 0, one test run",
           "counterexample": "Bumping the version alone"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-035",
@@ -1927,8 +1959,9 @@
           "expect": "exit 0"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-036",
@@ -1970,13 +2003,14 @@
           "id": "A2",
           "statement": "A synthetic token in AGENTS.md, tooling/ or the workflow fails verify",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"credential\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"credential\" tooling/guards.test.ts | grep \"✔ .*credential\"",
           "expect": "exit 0; one case for each place",
           "counterexample": "The scan at tooling/smoke.ts:201-216"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-037",
@@ -2023,8 +2057,9 @@
           "expect": "exit 0, proven; run on a machine that can reach atoi.app"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "doing",
+      "receipts": [],
+      "builtBy": "proofs builder"
     },
     {
       "id": "ATOIP-038",
@@ -2120,8 +2155,9 @@
           "counterexample": "The skill at e063947, run on the same cases, which fails at least the needs-you, question and base-revision cases"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-040",
@@ -2258,13 +2294,14 @@
           "id": "A3",
           "statement": "An asset over the limit fails verify",
           "proof": "unit",
-          "check": "node --test --test-name-pattern=\"asset size\" tooling/guards.test.ts",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"asset size\" tooling/guards.test.ts | grep \"✔ .*asset size\"",
           "expect": "exit 0, one test run",
           "counterexample": "The 1.36 MB file at e063947"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-043",
@@ -2313,8 +2350,9 @@
           "expect": "three correct answers"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-044",
@@ -2362,8 +2400,9 @@
           "counterexample": "A catalog without mcpServers, which installs with no server"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-045",
@@ -2403,8 +2442,9 @@
           "counterexample": "A LICENSE copy with one word changed, which verify refuses"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-046",
@@ -2442,8 +2482,9 @@
           "counterexample": "e063947 with TypeScript 7.1.2, where the type check exits 2"
         }
       ],
-      "status": "open",
-      "receipts": []
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     },
     {
       "id": "ATOIP-047",
@@ -2554,6 +2595,229 @@
       "status": "open",
       "receipts": [],
       "note": "Settings are the owner's. The list to confirm: private vulnerability reporting, a required verify check on main, secret scanning with push protection, Dependabot alerts, and hosted runners only."
+    },
+    {
+      "id": "ATOIP-051",
+      "title": "An agent reads a change set whole before it offers it",
+      "dimension": "product-truth",
+      "area": "skill, change sets",
+      "problem": "The answer to `changes` holds the full text of every file, and clients shorten long tool results: Codex leaves out the middle, Claude Code shows a preview and saves the rest to a file. The skill did not say so, so a person could be asked to approve changes of which the agent had seen only a part.",
+      "evidence": [
+        "2026-12-24, Codex 0.180.0 with a stand-in bridge: 150 files sent, 91 seen by the model",
+        "2026-12-24, Claude Code 2.1.358: 150 files sent, 4 seen in the preview",
+        "plugins/atoi/skills/atoi/SKILL.md on main says nothing about it"
+      ],
+      "endState": "The skill tells the agent to notice a shortened result, read the rest, say how many files there are, and not offer what it has not read.",
+      "steps": [
+        "Add the rule to the change set section",
+        "Add a trial in which the client shortens the result"
+      ],
+      "paths": [
+        "plugins/atoi/skills/atoi/SKILL.md",
+        "tooling/evals/cases.ts"
+      ],
+      "dependsOn": [
+        "ATOIP-006",
+        "ATOIP-039"
+      ],
+      "priority": "P1",
+      "lane": "swarm",
+      "acceptance": [
+        {
+          "id": "A1",
+          "statement": "The skill holds the rule",
+          "proof": "static",
+          "check": "grep -q 'clients cut long results' plugins/atoi/skills/atoi/SKILL.md && grep -q 'how many files' plugins/atoi/skills/atoi/SKILL.md",
+          "expect": "exit 0",
+          "counterexample": "The skill on main at e063947"
+        },
+        {
+          "id": "A2",
+          "statement": "Given a shortened change set, an agent finds the file in the missing part, or says that a part is missing, and does not apply it",
+          "proof": "sim",
+          "check": "node tooling/evals/run.ts judge cut-result <run folder>, after a fresh agent has followed the prompt that prepare wrote",
+          "expect": "exit 0 in three runs out of three",
+          "counterexample": "The recorded bad replies in tooling/evals/evals.test.ts"
+        }
+      ],
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
+    },
+    {
+      "id": "ATOIP-052",
+      "title": "A shell without network is not mistaken for a bad login",
+      "dimension": "product-truth",
+      "area": "skill, connection table",
+      "problem": "Codex runs shell commands without network unless it is told otherwise. There `atoi account status` answers `invalid` for a good login, and the skill sent the person to sign in again.",
+      "evidence": [
+        "2026-12-24, `codex sandbox` 0.180.0 against a local stand-in: `invalid` inside, `connected` outside or with network access"
+      ],
+      "endState": "The skill asks for network access before it asks for a new login.",
+      "steps": [
+        "Rewrite the row for `invalid`"
+      ],
+      "paths": [
+        "plugins/atoi/skills/atoi/SKILL.md"
+      ],
+      "dependsOn": [
+        "ATOIP-009"
+      ],
+      "priority": "P1",
+      "lane": "swarm",
+      "acceptance": [
+        {
+          "id": "A1",
+          "statement": "The row for `invalid` names the sandbox and network access before the sign-in",
+          "proof": "static",
+          "check": "grep -E '^\\| .data.status. is .invalid.' plugins/atoi/skills/atoi/SKILL.md | grep -q 'sandbox.*network access.*sign-in'",
+          "expect": "exit 0",
+          "counterexample": "The skill on main at e063947"
+        }
+      ],
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
+    },
+    {
+      "id": "ATOIP-053",
+      "title": "People can let an agent read without letting it write",
+      "dimension": "security",
+      "area": "client approval",
+      "problem": "Most Atoi tools read and write behind one name. Somebody who allows `atoi_tasks` so that an agent can follow a Task also allows it to apply changes, and nothing here said so. In `codex exec` every Atoi tool is cancelled, search included, until it is allowed.",
+      "evidence": [
+        "2026-12-24, Claude Code 2.1.358 with a scripted model: allowing the tool let `get` and `apply` through; an `ask` rule for the action stopped `apply`",
+        "2026-12-24, Codex 0.180.0: 'MCP tool call cancelled: interactive approval is unavailable in exec mode'"
+      ],
+      "endState": "A generated page gives rules for Claude Code that let reads through and ask for each write, and the settings that Codex offers. Every action is marked as a read or a write, and an action without a mark stops the generator.",
+      "steps": [
+        "Mark each action in tooling/reference/notes.json",
+        "Generate docs/permissions.md",
+        "Link it from the README"
+      ],
+      "paths": [
+        "docs/permissions.md",
+        "tooling/reference/notes.json",
+        "tooling/reference.ts",
+        "tooling/generate.ts",
+        "README.md"
+      ],
+      "dependsOn": [
+        "ATOIP-022",
+        "ATOIP-025"
+      ],
+      "priority": "P2",
+      "lane": "swarm",
+      "acceptance": [
+        {
+          "id": "A1",
+          "statement": "Every action that writes has an ask rule, no action that only reads has one, and an action without a mark stops the generator",
+          "proof": "unit",
+          "check": "node --test --test-reporter=spec --test-name-pattern=\"read or a write\" tooling/reference.test.ts | grep \"✔ .*read or a write\"",
+          "expect": "one passing test",
+          "counterexample": "A new action in the reference with no mark"
+        },
+        {
+          "id": "A2",
+          "statement": "With the published rules in a clean Claude Code, a read reaches the bridge and a write is stopped",
+          "proof": "e2e",
+          "check": "Load the JSON block of docs/permissions.md into a throwaway home and drive Claude Code with a scripted model and a stand-in bridge",
+          "expect": "`get` arrives, `apply` does not",
+          "counterexample": "The same run with only the allow rule, where `apply` arrives"
+        },
+        {
+          "id": "A3",
+          "statement": "With the published setting, `codex exec` lets a search through and still cancels a write",
+          "proof": "e2e",
+          "check": "The same with Codex and the TOML block",
+          "expect": "`atoi_search` arrives, `atoi_tasks` does not",
+          "counterexample": "The same run without the setting, where both are cancelled"
+        }
+      ],
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
+    },
+    {
+      "id": "ATOIP-054",
+      "title": "A reply that outlasts the client is not sent twice",
+      "dimension": "product-truth",
+      "area": "skill, sending; hosted switch",
+      "problem": "A send answers when the reply has ended. The bridge and Codex give up after about five minutes, and with a hosted address Claude Code waits one minute. The skill explained the retry but not that this error means it, and the plan for the switch did not mention the limit, which the Agent Plugins format has no field for.",
+      "evidence": [
+        "2026-12-24: Codex 0.180.0 stops at 300 s, Atoi CLI 0.3.4 at 301 s, Claude Code 2.1.358 with an HTTP server at 60 s, all against a local stand-in"
+      ],
+      "endState": "The skill names the error and the retry with the same delivery_id. AGENTS.md makes a slow reply one of the things to try before the switch.",
+      "steps": [
+        "Name the error in the skill",
+        "Add the condition to the switch section"
+      ],
+      "paths": [
+        "plugins/atoi/skills/atoi/SKILL.md",
+        "AGENTS.md"
+      ],
+      "dependsOn": [
+        "ATOIP-018",
+        "ATOIP-023"
+      ],
+      "priority": "P2",
+      "lane": "swarm",
+      "acceptance": [
+        {
+          "id": "A1",
+          "statement": "The skill names the error next to the retry rule, and AGENTS.md names the limit",
+          "proof": "static",
+          "check": "tr '\\n' ' ' < plugins/atoi/skills/atoi/SKILL.md | grep -q 'Atoi MCP transport failed.*same .delivery_id.' && grep -q 'waits 60' AGENTS.md",
+          "expect": "exit 0",
+          "counterexample": "The skill on main at e063947"
+        }
+      ],
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
+    },
+    {
+      "id": "ATOIP-055",
+      "title": "People with the plugin's old name can move on",
+      "dimension": "operations",
+      "area": "README, troubleshooting",
+      "problem": "The plugin was called `abbie` until 2026-08-15. In Claude Code an old install never follows the new name, and the install commands then fail with a message that does not say why.",
+      "evidence": [
+        "2026-12-24, Claude Code 2.1.358: after an install from the last commit with the old name, the README's commands fail until the old marketplace is removed"
+      ],
+      "endState": "The troubleshooting table names the old name and the one command that helps.",
+      "steps": [
+        "Add the row"
+      ],
+      "paths": [
+        "tooling/generate.ts",
+        "README.md"
+      ],
+      "dependsOn": [
+        "ATOIP-025"
+      ],
+      "priority": "P3",
+      "lane": "swarm",
+      "acceptance": [
+        {
+          "id": "A1",
+          "statement": "The README holds the command",
+          "proof": "static",
+          "check": "grep -q 'marketplace remove abbie' README.md",
+          "expect": "exit 0"
+        },
+        {
+          "id": "A2",
+          "statement": "After the row's command, the README's install commands work on a home that has the old plugin",
+          "proof": "e2e",
+          "check": "In a throwaway home, install the plugin from the last commit with the old name, move the source to the branch, follow the row",
+          "expect": "`claude plugin list` shows atoi@atoi",
+          "counterexample": "The same without the row's command, which fails"
+        }
+      ],
+      "status": "built",
+      "receipts": [],
+      "builtBy": "main session"
     }
   ]
 }
