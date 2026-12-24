@@ -200,8 +200,8 @@ docs/end-state/                   what this repository is working towards, and w
 
 ## Develop
 
-You need Node 22.18 or newer, because the tools are TypeScript files that Node runs
-directly.
+You need Node 22.18 or newer (in Node 23, at least 23.6), because the tools are
+TypeScript files that Node runs directly.
 
 ```sh
 corepack pnpm@10.28.2 install

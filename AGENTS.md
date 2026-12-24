@@ -33,8 +33,9 @@ Then run `pnpm generate`. Never edit what it writes:
   `plugin.json`. A client would load any other folder it knows, such as `hooks/`,
   so `pnpm verify` refuses everything else.
 - Claude Code reads its metadata from the catalog and the server from `./mcp.json`,
-  which the catalog names. The one exception is the version: the one in
-  `plugin.json` wins. The generator writes the same version to both.
+  which the catalog names. Its documents do not mention a root `plugin.json`, but
+  versions 2.1.273 and 2.1.358 let the version in that file win. The generator
+  writes the same version to both.
 - Cursor is proven with `--plugin-dir` only. Its catalog is there for Cursor's own
   marketplace command, which nobody has tried yet, so no document may offer it.
 - A second plugin needs its own folder under `plugins/`, an entry in each catalog,
@@ -67,7 +68,8 @@ People install from `main`, so a merge is a release.
 3. After the merge, run
    `pnpm proof:install --source creative-int/atoi-plugins --record` and commit the
    receipt. An install route may be documented only when a receipt covers it.
-4. Tag the merge commit with the version, for example `v0.4.0`.
+4. Tag the merge commit as `claude plugin tag plugins/atoi` names it, for example
+   `atoi--v0.4.0`.
 5. Tell the Atoi product team the new commit. The Atoi CLI can install this plugin
    too, and it installs a release that the product has approved. Never rewrite a
    released commit, and talk to the product team before you rename the plugin or
