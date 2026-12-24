@@ -14,9 +14,10 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { atoiConfig } from "../atoi.config.ts";
+import { record, settle as settleClaims } from "./receipts.ts";
 import { scrubCredentials, serializeProof } from "./scrub.ts";
 
-type Status = "proven" | "failed" | "inconclusive" | "skipped";
+type Status = "proven" | "failed" | "inconclusive" | "not installed";
 type Step = { argv: string[]; exit: number | null; ms: number; output: string };
 type RunOptions = { env?: Record<string, string>; cwd?: string; timeoutMs?: number; private?: boolean };
 type ClientResult = {
@@ -139,10 +140,7 @@ function assertClaim(out: ClientResult, claim: string, held: boolean, evidence: 
 }
 
 function settle(out: ClientResult) {
-  const contradicted = out.assertions.some((a) => a.observed && !a.held);
-  const unobserved = out.assertions.some((a) => !a.observed);
-  out.status =
-    out.assertions.length === 0 ? "inconclusive" : contradicted ? "failed" : unobserved ? "inconclusive" : "proven";
+  out.status = settleClaims(out.assertions);
   return out;
 }
 
@@ -292,8 +290,8 @@ function proveCursor(): ClientResult {
   out.clientVersion = run(out.steps, "cursor-agent", ["--version"]).stdout.trim();
   const status = run(out.steps, "cursor-agent", ["status"]);
   if (!/Logged in/.test(status.output)) {
-    out.status = "skipped";
-    out.notes.push("cursor-agent is not logged in on this host");
+    out.status = "not installed";
+    out.notes.push("cursor-agent is not installed on this host, or not signed in");
     return out;
   }
   const { pkg } = freshClone(out, "cursor-clone");
@@ -378,11 +376,6 @@ function operatorState() {
   }
 }
 
-if (argv.includes("--index-only")) {
-  writeIndex(join(repoRoot, "docs/proofs/install"));
-  process.exit(0);
-}
-
 const provers: Record<string, () => ClientResult> = {
   "claude-code": proveClaudeCode,
   codex: proveCodex,
@@ -422,64 +415,8 @@ const receiptPath = join(runDir, "receipt.json");
 const receiptJson = serializeProof(receipt, scrub);
 writeFileSync(receiptPath, receiptJson);
 
-function writeIndex(proofsDir: string) {
-  const receipts = readdirSync(proofsDir)
-    .filter((entry) => entry.endsWith(".json"))
-    .map((entry) => ({ file: entry, data: readJson(join(proofsDir, entry)) }))
-    .sort((a, b) => b.data.timestamp.localeCompare(a.data.timestamp));
-  const notes = readdirSync(proofsDir)
-    .filter((entry) => entry.endsWith(".md") && entry !== "README.md")
-    .sort()
-    .reverse();
-  const cellFor = (data: any, client: string) => {
-    const entry = data.results.find((item: any) => item.client === client);
-    if (!entry) return "not run";
-    const passed = entry.assertions.filter((a: any) => a.held).length;
-    const unobserved = entry.assertions.filter((a: any) => a.observed === false).length;
-    return `${entry.status} ${passed}/${entry.assertions.length}${unobserved ? `, ${unobserved} unobserved` : ""} (${entry.clientVersion ?? "?"})`;
-  };
-  const index = [
-    "# Install proofs",
-    "",
-    "Each row is one run of `pnpm proof:install`. It clones the repository fresh, installs `plugins/atoi` into each client, and records what the client itself reports: Claude Code and Codex in isolated homes (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`), Cursor through `cursor-agent --plugin-dir`, its own debug log, and a random marker requested through each skill. The receipt beside each row lists every command, its exit code, and each claim with its evidence.",
-    "",
-    "Receipt fields keep their existing shape. Before either receipt copy or this index is written, all strings and nested data are sanitized by `tooling/scrub.ts`: service, host, OAuth access, refresh and authorization-code credentials; Authorization, Cookie and Set-Cookie values; and code, code_verifier, refresh_token and access_token fields in JSON, forms and callback URLs. Redacted values use `<redacted>`. Sanitization precedes evidence truncation. Run the synthetic regression suite with `node --test --test-concurrency=1 tooling/scrub.test.ts`; it mocks commands and HTTP and writes no client state.",
-    "",
-    "| Run (UTC) | Commit | Source | Claude Code | Codex | Cursor | Operator | Load (1m, start → end) | Receipt |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
-    ...receipts.map(({ file, data }) =>
-      [
-        "",
-        data.timestamp.replace("T", " ").slice(0, 16),
-        `\`${(data.commit ?? "unknown").slice(0, 7)}\``,
-        data.source,
-        cellFor(data, "claude-code"),
-        cellFor(data, "codex"),
-        cellFor(data, "cursor"),
-        data.operator.connected ? "connected" : "disconnected",
-        data.load ? `${data.load.start[0]} → ${data.load.end[0]}` : "not recorded",
-        `[json](${file})`,
-        "",
-      ].join(" | ").trim(),
-    ),
-    ...(notes.length > 0 ? ["", "## Notes", "", ...notes.map((note) => `- [${note.replace(/\.md$/, "")}](${note})`)] : []),
-    "",
-    "Not proven by these runs: a live `tools/list` through the bridge, which needs a connected operator, and any hosted client (ChatGPT, Claude.ai).",
-    "",
-  ].join("\n");
-  writeFileSync(join(proofsDir, "README.md"), scrub(index));
-}
-
-const proofsDir = join(repoRoot, "docs/proofs/install");
-if (argv.includes("--record")) {
-  mkdirSync(proofsDir, { recursive: true });
-  const stamp = receipt.timestamp.replace(/[:.]/g, "-");
-  writeFileSync(
-    join(proofsDir, `${stamp}-${(receipt.commit ?? "unknown").slice(0, 12)}.json`),
-    receiptJson,
-  );
-  writeIndex(proofsDir);
-}
+const { commit, plugin } = receipt;
+if (argv.includes("--record") && commit && plugin) record(repoRoot, "install", { ...receipt, commit, plugin }, scrub);
 
 console.log(
   serializeProof({ runId, receipt: receiptPath, results: results.map((r) => ({ client: r.client, status: r.status })) }, scrub),

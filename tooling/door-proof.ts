@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { atoiConfig } from "../atoi.config.ts";
+import { count, record, settle } from "./receipts.ts";
 import { scrubCredentials, serializeProof } from "./scrub.ts";
 
 type Check = { claim: string; source: string; held: boolean; observed: boolean; evidence: string };
@@ -246,17 +247,14 @@ async function main() {
     unreached("the token endpoint takes form-urlencoded and answers an unknown code with an RFC 6749 error", SPEC, "no token endpoint was advertised");
   }
 
-  const contradicted = checks.some((c) => c.observed && !c.held);
-  const unobserved = checks.some((c) => !c.observed);
-  const status = contradicted ? "failed" : unobserved ? "inconclusive" : "proven";
+  const status = settle(checks);
   const receipt = {
     runId: randomUUID(),
     timestamp: new Date().toISOString(),
     resource,
     scope,
     status,
-    held: checks.filter((c) => c.held).length,
-    total: checks.length,
+    ...count(checks),
     load: { start: loadAtStart.map((v) => Math.round(v * 100) / 100), end: loadavg().map((v) => Math.round(v * 100) / 100) },
     checks,
     exchanges,
@@ -269,41 +267,11 @@ async function main() {
   const receiptJson = serializeProof(receipt);
   writeFileSync(join(runDir, "receipt.json"), receiptJson);
 
-  if (argv.includes("--record")) {
-    const proofsDir = join(repoRoot, "docs/proofs/door");
-    mkdirSync(proofsDir, { recursive: true });
-    const file = `${receipt.timestamp.replace(/[:.]/g, "-")}.json`;
-    writeFileSync(join(proofsDir, file), receiptJson);
-    writeIndex(proofsDir);
-  }
+  if (argv.includes("--record")) record(repoRoot, "door", receipt);
 
   for (const c of checks) console.error(`${c.held ? "held" : c.observed ? "FAILED" : "unobserved"}: ${c.claim}`);
   console.log(serializeProof({ resource, status, held: receipt.held, total: receipt.total, receipt: join(runDir, "receipt.json") }));
   process.exitCode = status === "proven" ? 0 : status === "failed" ? 1 : 2;
-}
-
-function writeIndex(proofsDir: string) {
-  const receipts = readdirSync(proofsDir)
-    .filter((entry) => entry.endsWith(".json"))
-    .map((entry) => ({ file: entry, data: JSON.parse(readFileSync(join(proofsDir, entry), "utf8")) }))
-    .sort((a, b) => b.data.timestamp.localeCompare(a.data.timestamp));
-  const lines = [
-    "# Door proofs",
-    "",
-    "Each row is one run of `pnpm proof:door`: an unauthenticated walk of the discovery chain a hosted client (Claude.ai, ChatGPT, Claude Code, Codex, Cursor) follows to reach Atoi's MCP door over OAuth. It uses no credential. `tooling/smoke.ts` refuses a remote entry in `plugins/atoi/mcp.json` until the newest receipt for that URL is proven.",
-    "",
-    "Receipt fields keep their existing shape. `tooling/scrub.ts` sanitizes every receipt field and the generated index before writing: service, host, OAuth access, refresh and authorization-code credentials; Authorization, Cookie and Set-Cookie values; and code, code_verifier, refresh_token and access_token fields in JSON, forms and callback URLs. Redacted values use `<redacted>`. Exchange bodies and check evidence are sanitized before truncation; checks still inspect the original in-memory response. Run the isolated synthetic regression suite with `node --test --test-concurrency=1 tooling/scrub.test.ts`.",
-    "",
-    "| Run (UTC) | Resource | Status | Held | Load (1m, start → end) | Receipt |",
-    "| --- | --- | --- | --- | --- | --- |",
-    ...receipts.map(({ file, data }) =>
-      `| ${data.timestamp.replace("T", " ").slice(0, 16)} | \`${data.resource}\` | ${data.status} | ${data.held}/${data.total} | ${data.load.start[0]} → ${data.load.end[0]} | [json](${file}) |`,
-    ),
-    "",
-    "The spec each claim cites is `~/.agents/artifacts/findings/atoi/atoi-mcp-oauth-front-spec-20260916.md` (rulings 2026-09-16: resource `https://atoi.app/api/mcp`, one `operator` scope).",
-    "",
-  ];
-  writeFileSync(join(proofsDir, "README.md"), scrubCredentials(lines.join("\n")));
 }
 
 try {

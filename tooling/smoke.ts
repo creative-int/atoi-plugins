@@ -10,6 +10,7 @@ import {
   validateMcpConfig,
   validatePluginManifest,
 } from "./agent-plugins.ts";
+import { checkReceipts, coverage } from "./receipts.ts";
 import { containsCredentials, scrubCredentials } from "./scrub.ts";
 
 type Json = Record<string, any>;
@@ -217,6 +218,10 @@ for (const path of shipped) {
   assert(!/convex\.(?:site|cloud)/.test(text), `${name} names a raw Convex deployment`);
 }
 checks.push("no private path, placeholder, credential or raw deployment host in shipped files and proof receipts");
+
+assert.deepEqual(checkReceipts(root), [], "the proof receipts and their indexes must agree");
+checks.push("every receipt's status and counts follow from its claims, and both indexes follow from the receipts");
+console.error(coverage(root).line);
 
 console.log(
   JSON.stringify(
