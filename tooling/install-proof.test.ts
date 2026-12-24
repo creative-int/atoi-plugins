@@ -170,6 +170,31 @@ describe("install proof", { concurrency: availableParallelism() }, () => {
     });
   }
 
+  it("proves the hosted address when the plugin has moved to it, and fails a package that still holds the bridge", async () => {
+    const hosted = copySource();
+    const config = join(hosted, "atoi.config.ts");
+    const manifest = join(hosted, "plugins/atoi/mcp.json");
+    const address = "https://atoi.app/api/mcp";
+    writeFileSync(config, readFileSync(config, "utf8").replace('transport: "local",', 'transport: "hosted",'));
+    commitAll(hosted);
+    const early = await prove([...both, "--source", hosted], { machine: working, tool: hosted });
+    assert.equal(early.code, 1);
+    writeFileSync(manifest, JSON.stringify({ mcpServers: { atoi: { type: "streamable-http", url: address } } }));
+    commitAll(hosted);
+    const run = await prove([...both, "--source", hosted], { machine: working, tool: hosted });
+    assert.equal(run.code, 0, run.output);
+    for (const client of ["claude-code", "codex"]) {
+      const claim = `the installed plugin connects to ${address}`;
+      assert.deepEqual(contradicted(early, client).map((entry) => entry.claim), [claim]);
+      const { status, assertions, notes } = resultOf(run, client);
+      assert.equal(status, "proven");
+      assert.ok(assertions.some((entry: any) => entry.claim === claim && entry.evidence.includes(address)));
+      assert.ok(!assertions.some((entry: any) => /bridge|atoi mcp serve/.test(entry.claim)), "there is no bridge to start");
+      assert.match(notes.join(), /nobody signed in/);
+    }
+    assert.doesNotMatch(run.receipt.proofClass, /bridge/);
+  });
+
   it("fails Codex when it does not tell the bridge where the plugin is", async () => {
     const run = await prove(["--clients", "codex", "--source", source], { machine: { codex: "hides the plugin folder" } });
     assert.equal(run.code, 1);

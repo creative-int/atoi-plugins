@@ -72,9 +72,12 @@ function install() {
   return folder;
 }
 
-function servers(folder: string): Record<string, { type: string; command: string; args: string[] }> {
+/** Each client has its own name for the type of a server with a web address. */
+function servers(folder: string): Record<string, { type: string; url?: string; command?: string; args?: string[] }> {
   try {
-    return readJson(join(folder, "mcp.json")).mcpServers;
+    const declared: ReturnType<typeof servers> = readJson(join(folder, "mcp.json")).mcpServers;
+    const remote = client === "claude" ? "http" : "streamable_http";
+    return Object.fromEntries(Object.entries(declared).map(([name, server]) => [name, server.url ? { ...server, type: remote } : server]));
   } catch {
     return {};
   }
@@ -83,7 +86,7 @@ function servers(folder: string): Record<string, { type: string; command: string
 /** Starts the plugin's server and talks to it as far as the list of its tools. */
 function startBridge(folder: string): "connected" | "disconnected" | "absent" {
   const [server] = Object.values(servers(folder));
-  if (!server) return "absent";
+  if (!server?.command) return "absent";
   if (settings.fault === "does not start the bridge") return "disconnected";
   const messages = [
     { id: 0, method: "server/discover", params: {} },
@@ -92,7 +95,7 @@ function startBridge(folder: string): "connected" | "disconnected" | "absent" {
     ...(settings.fault === "does not ask for the tools" ? [] : [{ id: 2, method: "tools/list" }]),
   ];
   const input = messages.map((message) => `${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`).join("");
-  const answer = spawnSync(server.command, server.args, { input, encoding: "utf8" });
+  const answer = spawnSync(server.command, server.args ?? [], { input, encoding: "utf8" });
   const answers = (answer.stdout ?? "").split("\n").filter(Boolean).map((line) => JSON.parse(line));
   return answers.some(({ id, result }) => id === 2 && result?.tools) ? "connected" : "disconnected";
 }
@@ -137,10 +140,10 @@ if (client === "codex") {
   else if (called("mcp", "list", "--json")) {
     const env = settings.fault === "hides the plugin folder" ? {} : { PLUGIN_ROOT: folder(), PLUGIN_DATA: join(home, "data") };
     print(
-      Object.entries(servers(folder())).map(([name, { type, command, args: words }]) => ({
+      Object.entries(servers(folder())).map(([name, server]) => ({
         name,
         enabled: true,
-        transport: { type, command, args: words, env },
+        transport: server.url ? { ...server, http_headers: null } : { ...server, env },
       })),
     );
   } else if (called("debug", "prompt-input")) {

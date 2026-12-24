@@ -54,6 +54,8 @@ const programs = { "claude-code": "claude", codex: "codex", cursor: "cursor-agen
 type ClientName = keyof typeof programs;
 const clientNames = Object.keys(programs) as ClientName[];
 const BRIDGE = ["mcp", "serve"];
+/** The address that the plugin names instead of the bridge, once `atoi.config.ts` says so. */
+const HOSTED = atoiConfig.mcp.transport === "hosted" ? atoiConfig.door.resource : null;
 const DEFAULT_TIMEOUT_MS = 180_000;
 
 /** The variables a client gets besides PATH and HOME. The second row lets it reach GitHub from behind a proxy. */
@@ -207,8 +209,19 @@ function claimFiles(client: Client, pkg: Package, step: Outcome, folder: string 
   );
 }
 
+/** Claims that the client read the plugin's server as this package means it. */
+function claimServer(client: Client, step: Outcome, server: any, held: boolean, more = "") {
+  const evidence = server ? JSON.stringify(server) : `no server named ${atoiConfig.mcp.server}`;
+  const claim = HOSTED ? `connects to ${HOSTED}` : `declares the bridge ${code(["atoi", ...BRIDGE])}${more}`;
+  client.claim(`the installed plugin ${claim}`, step, held, evidence);
+}
+
 /** Claims that the client started the bridge. Only the stand-in's own log counts, never what the client says about it. */
 function claimBridge(client: Client, pkg: Package, label: string, step: Outcome, said = "") {
+  if (HOSTED) {
+    client.result.notes.push(`the plugin names ${HOSTED}, and nobody signed in there${said && `. ${label} says: ${said}`}`);
+    return;
+  }
   const entries = client.bridge();
   const runs = entries.flatMap(({ run }) => (run ? [run] : []));
   const asked = [...new Set(entries.flatMap(({ asked }) => asked ?? []))];
@@ -253,12 +266,8 @@ function proveClaudeCode(client: Client, pkg: Package) {
   client.claim(`the installed version is ${pkg.version}`, list, entry?.version === pkg.version, `version ${entry?.version ?? "not listed"}`);
   claimFiles(client, pkg, list, entry?.installPath);
   const server = entry?.mcpServers?.[atoiConfig.mcp.server];
-  client.claim(
-    `the installed plugin declares the bridge ${code(["atoi", ...BRIDGE])}`,
-    list,
-    JSON.stringify(server) === JSON.stringify({ type: "stdio", command: "atoi", args: BRIDGE }),
-    server ? JSON.stringify(server) : `no server named ${atoiConfig.mcp.server}`,
-  );
+  const wanted = HOSTED ? { type: "http", url: HOSTED } : { type: "stdio", command: "atoi", args: BRIDGE };
+  claimServer(client, list, server, JSON.stringify(server) === JSON.stringify(wanted));
 
   const details = claude("plugin", "details", pkg.claudeId);
   const skillLine = details.stdout.match(/Skills \(\d+\)\s+(.*)/);
@@ -297,16 +306,13 @@ function proveCodex(client: Client, pkg: Package) {
 
   const servers = codex("mcp", "list", "--json");
   const server = parseJson(servers.stdout)?.find((item: any) => item.name === atoiConfig.mcp.server);
-  const { type, command, args, env } = server?.transport ?? {};
-  client.claim(
-    `the installed plugin declares the bridge ${code(["atoi", ...BRIDGE])}, and ${label} gives it PLUGIN_ROOT and PLUGIN_DATA`,
-    servers,
-    server?.enabled === true &&
-      JSON.stringify([type, command, args]) === JSON.stringify(["stdio", "atoi", BRIDGE]) &&
-      typeof env?.PLUGIN_ROOT === "string" &&
-      typeof env?.PLUGIN_DATA === "string",
-    server ? JSON.stringify(server) : `no server named ${atoiConfig.mcp.server}`,
-  );
+  const { type, url, command, args, env } = server?.transport ?? {};
+  const bridge =
+    JSON.stringify([type, command, args]) === JSON.stringify(["stdio", "atoi", BRIDGE]) &&
+    typeof env?.PLUGIN_ROOT === "string" &&
+    typeof env?.PLUGIN_DATA === "string";
+  const right = HOSTED ? type === "streamable_http" && url === HOSTED : bridge;
+  claimServer(client, servers, server, server?.enabled === true && right, `, and ${label} gives it PLUGIN_ROOT and PLUGIN_DATA`);
 
   // This prints what Codex would send with a first message, and starts the plugin's servers to do so. No model runs.
   const prompt = client.step("codex", ["debug", "prompt-input", "ping"], { private: true });
@@ -556,8 +562,11 @@ function main(argv: string[]): number {
     atoi: atoi && { version: atoi.version },
     operator: { connected: atoi?.connected ?? false },
     results,
-    proofClass:
-      "Each client installs the plugin into an empty home (Cursor reads it from a folder for one session). The installed files are compared with the clone, and the start of the bridge is seen by a stand-in for `atoi`. Not shown here: an agent that uses an Atoi tool in a session, and any hosted client (ChatGPT, Claude.ai).",
+    proofClass: [
+      "Each client installs the plugin into an empty home (Cursor reads it from a folder for one session). The installed files are compared with the clone",
+      HOSTED ? ". Nobody signs in to the address that the plugin names." : ", and the start of the bridge is seen by a stand-in for `atoi`.",
+      " Not shown here: an agent that uses an Atoi tool in a session, and any hosted client (ChatGPT, Claude.ai).",
+    ].join(""),
   } satisfies InstallReceipt & Record<string, unknown>;
   const file = join(runFolder, "receipt.json");
   writeFileSync(file, serializeProof(receipt, redact));
