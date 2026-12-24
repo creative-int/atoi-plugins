@@ -312,6 +312,24 @@
       ]
     },
     {
+      "glob": "tooling/checks/*.ts",
+      "reader": "main session",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-010",
+        "ATOIP-011",
+        "ATOIP-012",
+        "ATOIP-015",
+        "ATOIP-018",
+        "ATOIP-019",
+        "ATOIP-030",
+        "ATOIP-031",
+        "ATOIP-032",
+        "ATOIP-044"
+      ]
+    },
+    {
       "glob": "tooling/{reference,refresh-reference,reference.test}.ts",
       "reader": "main session",
       "depth": "full",
@@ -322,12 +340,22 @@
       ]
     },
     {
-      "glob": "tooling/reference/notes.json",
+      "glob": "tooling/{cli,refresh-cli}.ts",
+      "reader": "main session",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-010"
+      ]
+    },
+    {
+      "glob": "tooling/reference/{notes,cli-commands}.json",
       "reader": "main session",
       "depth": "full",
       "verdict": "items",
       "items": [
         "ATOIP-009",
+        "ATOIP-010",
         "ATOIP-022"
       ]
     },
@@ -338,6 +366,71 @@
       "verdict": "items",
       "items": [
         "ATOIP-039"
+      ]
+    },
+    {
+      "glob": "tooling/{receipts,receipts.test,package-files}.ts",
+      "reader": "proofs builder, main session",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-016",
+        "ATOIP-028"
+      ]
+    },
+    {
+      "glob": "tooling/{atoi-stand-in,fake-client,install-proof.test}.ts",
+      "reader": "proofs builder",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-016",
+        "ATOIP-017"
+      ]
+    },
+    {
+      "glob": "tooling/door-proof.test.ts",
+      "reader": "proofs builder",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-037"
+      ]
+    },
+    {
+      "glob": "docs/proofs/door/DECISIONS.md",
+      "reader": "proofs builder",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-015"
+      ]
+    },
+    {
+      "glob": "docs/permissions.md",
+      "reader": "main session",
+      "depth": "generated",
+      "verdict": "items",
+      "items": [
+        "ATOIP-007"
+      ]
+    },
+    {
+      "glob": "plugins/atoi/{README.md,LICENSE}",
+      "reader": "main session",
+      "depth": "generated",
+      "verdict": "items",
+      "items": [
+        "ATOIP-045"
+      ]
+    },
+    {
+      "glob": ".github/dependabot.yml",
+      "reader": "main session",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-032"
       ]
     },
     {
