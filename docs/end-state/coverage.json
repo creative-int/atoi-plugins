@@ -1,0 +1,340 @@
+{
+  "commit": "e063947a8ff0",
+  "entries": [
+    {
+      "glob": "README.md",
+      "reader": "contract, cli, clients, skill, repo",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-001",
+        "ATOIP-007",
+        "ATOIP-009",
+        "ATOIP-013",
+        "ATOIP-025",
+        "ATOIP-026",
+        "ATOIP-043"
+      ]
+    },
+    {
+      "glob": "{AGENTS.md,CLAUDE.md}",
+      "reader": "contract, siblings, repo",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-011",
+        "ATOIP-019",
+        "ATOIP-026",
+        "ATOIP-027",
+        "ATOIP-044"
+      ]
+    },
+    {
+      "glob": "atoi.config.ts",
+      "reader": "guards, clients, specs",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-001",
+        "ATOIP-007",
+        "ATOIP-013",
+        "ATOIP-018",
+        "ATOIP-044",
+        "ATOIP-047"
+      ]
+    },
+    {
+      "glob": "package.json",
+      "reader": "guards, repo",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-011",
+        "ATOIP-014",
+        "ATOIP-033",
+        "ATOIP-044"
+      ]
+    },
+    {
+      "glob": "pnpm-lock.yaml",
+      "reader": "repo",
+      "depth": "generated",
+      "verdict": "clean",
+      "note": "Read for the two direct dependencies; pnpm audit reports nothing"
+    },
+    {
+      "glob": "repo.contract.json",
+      "reader": "repo, guards",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-027",
+        "ATOIP-044"
+      ]
+    },
+    {
+      "glob": "{tsconfig.json,.gitignore,LICENSE}",
+      "reader": "guards, repo",
+      "depth": "full",
+      "verdict": "clean"
+    },
+    {
+      "glob": ".nvmrc",
+      "reader": "repo, siblings",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-033"
+      ]
+    },
+    {
+      "glob": "server.json",
+      "reader": "specs, siblings",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-013"
+      ]
+    },
+    {
+      "glob": ".github/workflows/verify.yml",
+      "reader": "repo, siblings",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-019",
+        "ATOIP-032"
+      ]
+    },
+    {
+      "glob": ".claude-plugin/marketplace.json",
+      "reader": "clients, specs",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-031",
+        "ATOIP-044"
+      ]
+    },
+    {
+      "glob": "{.agents/plugins,.cursor-plugin}/marketplace.json",
+      "reader": "clients, specs",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-031",
+        "ATOIP-040"
+      ]
+    },
+    {
+      "glob": "plugins/atoi/{plugin.json,mcp.json}",
+      "reader": "clients, specs",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-007",
+        "ATOIP-018",
+        "ATOIP-047"
+      ]
+    },
+    {
+      "glob": "plugins/atoi/assets/logo.png",
+      "reader": "specs",
+      "depth": "binary",
+      "verdict": "items",
+      "items": [
+        "ATOIP-021",
+        "ATOIP-042"
+      ]
+    },
+    {
+      "glob": "plugins/atoi/skills/atoi/SKILL.md",
+      "reader": "contract, cli, skill",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-002",
+        "ATOIP-003",
+        "ATOIP-004",
+        "ATOIP-005",
+        "ATOIP-006",
+        "ATOIP-007",
+        "ATOIP-008",
+        "ATOIP-009",
+        "ATOIP-023"
+      ]
+    },
+    {
+      "glob": "plugins/atoi/skills/atoi/references/work-and-proof.md",
+      "reader": "contract, cli, skill",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-003",
+        "ATOIP-006",
+        "ATOIP-023",
+        "ATOIP-024"
+      ]
+    },
+    {
+      "glob": "plugins/atoi/skills/atoi/references/tools.md",
+      "reader": "contract, skill",
+      "depth": "generated",
+      "verdict": "items",
+      "items": [
+        "ATOIP-002",
+        "ATOIP-022"
+      ]
+    },
+    {
+      "glob": "tooling/generate.ts",
+      "reader": "guards, contract, clients",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-001",
+        "ATOIP-009",
+        "ATOIP-018",
+        "ATOIP-022"
+      ]
+    },
+    {
+      "glob": "tooling/smoke.ts",
+      "reader": "guards, contract, specs",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-010",
+        "ATOIP-012",
+        "ATOIP-014",
+        "ATOIP-015",
+        "ATOIP-018",
+        "ATOIP-028",
+        "ATOIP-030",
+        "ATOIP-031"
+      ]
+    },
+    {
+      "glob": "tooling/agent-plugins.ts",
+      "reader": "guards, specs",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-038"
+      ]
+    },
+    {
+      "glob": "tooling/install-proof.ts",
+      "reader": "clients, guards, repo",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-016",
+        "ATOIP-017"
+      ]
+    },
+    {
+      "glob": "tooling/door-proof.ts",
+      "reader": "guards, repo",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-015",
+        "ATOIP-037"
+      ]
+    },
+    {
+      "glob": "tooling/scrub.ts",
+      "reader": "guards, repo",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-036"
+      ]
+    },
+    {
+      "glob": "tooling/scrub.test.ts",
+      "reader": "guards, repo",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-014",
+        "ATOIP-046"
+      ]
+    },
+    {
+      "glob": "tooling/reference/SOURCE.json",
+      "reader": "contract, repo",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-002",
+        "ATOIP-029"
+      ]
+    },
+    {
+      "glob": "tooling/reference/mcp-reference.json",
+      "reader": "contract",
+      "depth": "generated",
+      "verdict": "items",
+      "items": [
+        "ATOIP-002",
+        "ATOIP-022"
+      ],
+      "note": "Generated by the product; compared field by field with the current one by script"
+    },
+    {
+      "glob": "docs/proofs/install/README.md",
+      "reader": "clients, repo",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-016",
+        "ATOIP-028",
+        "ATOIP-041"
+      ]
+    },
+    {
+      "glob": "docs/proofs/install/2026-09-16-*.md",
+      "reader": "clients, repo",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-043"
+      ]
+    },
+    {
+      "glob": "docs/proofs/install/*.json",
+      "reader": "repo, clients",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-016",
+        "ATOIP-020",
+        "ATOIP-028"
+      ]
+    },
+    {
+      "glob": "docs/proofs/door/README.md",
+      "reader": "guards, skill, repo",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-015",
+        "ATOIP-026",
+        "ATOIP-037"
+      ]
+    },
+    {
+      "glob": "docs/proofs/door/*.json",
+      "reader": "guards, repo",
+      "depth": "full",
+      "verdict": "items",
+      "items": [
+        "ATOIP-015",
+        "ATOIP-028",
+        "ATOIP-036"
+      ]
+    }
+  ]
+}
