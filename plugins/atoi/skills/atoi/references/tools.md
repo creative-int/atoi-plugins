@@ -1,8 +1,24 @@
 # Atoi MCP tools
 
-Generated from Atoi's shipped MCP reference (`apps/docs/src/generated/mcp-reference.json` at product commit `fda0b6635a1a`, reference verified 2026-08-29). Do not edit by hand; see `tooling/reference/SOURCE.json`.
+Generated from the tool reference Atoi ships, read on 2026-12-24. If your client shows a tool differently, trust your client: it asked Atoi just now.
 
-Every tool takes JSON arguments and returns JSON as text content. A tool with an `action` argument runs one operation per call.
+Every tool takes JSON arguments and returns JSON as text. A tool with an `action` argument runs one operation per call. Each entry ends with the rules that the arguments alone do not show.
+
+- [`atoi_projects`](#atoi_projects): List, open, create, change, archive and restore Projects.
+- [`atoi_workspace`](#atoi_workspace): List, create and rename Workspaces; show and set the repository a Project works on.
+- [`atoi_tasks`](#atoi_tasks): Start a Task, follow it, stop it, and review, apply or publish the changes it made.
+- [`atoi_threads`](#atoi_threads): Read and write in the Thread of a Workspace, give or refuse approvals, and start a Task from there.
+- [`atoi_search`](#atoi_search): Search Threads, messages, Projects, Tasks, files and results.
+- [`atoi_inbox`](#atoi_inbox): Read what is waiting for you, and answer, keep, dismiss or snooze it.
+- [`atoi_ideas`](#atoi_ideas): Read the Ideas Atoi wrote for you, refresh them, answer one or dismiss one.
+- [`atoi_usage`](#atoi_usage): Read what your use of Atoi cost, by day and by model.
+- [`atoi_plan`](#atoi_plan): List plans, and archive or restore one.
+- [`atoi_automations`](#atoi_automations): List, create, change, run and remove Automations.
+- [`atoi_channels`](#atoi_channels): List, connect, test and disconnect message channels such as Slack and Telegram.
+- [`atoi_skills`](#atoi_skills): List the skills in your Atoi account, and turn one on or off or remove it.
+- [`atoi_plugins`](#atoi_plugins): List Atoi's own plugins, and install one, turn it on or off or remove it.
+- [`atoi_settings`](#atoi_settings): Read and change settings, and connect or disconnect services such as GitHub.
+- [`atoi_doctor`](#atoi_doctor): Check whether Atoi is ready to work for you.
 
 ## `atoi_projects`
 
@@ -26,10 +42,13 @@ List, get, create, update, archive, or restore governed Atoi Projects. A list an
 | `confirmation` | boolean | Confirm the consequential Project action. Required when action is archive. |
 | `idempotency_key` | string | Reuse the same mutation identity when you retry this action. Required when action is create, update, archive, or restore. |
 
+**Rules**
+
 - When action is update, provide at least one of name, description, instructions, or default_task_profile.
 - When action is create and directory_path is provided, also provide repo_url.
 - When action is create and repo_branch is provided, also provide repo_url.
 - When action is create and repo_url is provided, also provide repo_branch.
+- Only `list` and `create` take `workspace_id`.
 
 Example:
 
@@ -71,6 +90,13 @@ Create or list your Atoi Workspaces, or show and bind the stable source associat
 | `observed_at` | number | Set the source observation time as a Unix timestamp in milliseconds. |
 | `idempotency_key` | string | Reuse the same mutation identity when you retry this action. Required when action is bind. |
 
+**Rules**
+
+- `update` needs at least one of `name`, `description`, `emoji`, `color`, `icon` or `clear_mark`.
+- `icon` needs a `color`.
+- `directory_path` is a folder inside the repository, and only `bind` uses it.
+- `report` needs a Project with a bound source. Without a reported `base_revision`, no change set of the Project can be verified.
+
 Example:
 
 ```json
@@ -104,6 +130,15 @@ List, get, start, cancel, continue, inspect, apply, or publish authoritative Ato
 | `pull_request_title` | string | Set the draft pull request title. |
 | `pull_request_body` | string | Set the draft pull request body. |
 
+**Rules**
+
+- Every action except `list` and `start` needs `task_id`.
+- `start` needs `project_id` and `prompt`.
+- `continue` needs `prompt` and a Task that is `done` or `failed`. It starts a new Task.
+- `apply` and `draft-pr` need `change_set_id`, `change_set_fingerprint`, `confirmation: true` and `idempotency_key`.
+- `head_branch` must start with `atoi/`. Leave it out and Atoi names the branch.
+- `list` covers the Personal Workspace, or the one Project named in `project_id`.
+
 Example:
 
 ```json
@@ -114,9 +149,9 @@ Returns Task state, change sets, placement requests, or action receipts as JSON 
 
 ## `atoi_threads`
 
-Drive a workspace Thread the way the app does: resolve a workspace to its one Thread, list, inspect pending decisions, send, reply, steer, attach a file to the turn that carries it, retry, stop, react, approve or deny, launch a Task, pin, unpin, or read where the wait after each send went, through the authenticated operator surface.
+Drive a workspace Thread the way the app does: resolve a workspace to its one Thread, list, inspect pending decisions, send, reply, steer a running reply, attach a file to the turn that carries it, retry, react, approve or deny, launch a Task, pin, unpin, or read where the wait after each send went, through the authenticated operator surface.
 
-**Actions:** `list`, `get`, `resolve`, `send`, `reply`, `steer`, `attach`, `retry`, `stop`, `react`, `approve`, `deny`, `launch`, `pin`, `unpin`, `timings`
+**Actions:** `list`, `get`, `resolve`, `send`, `reply`, `steer`, `attach`, `retry`, `react`, `approve`, `deny`, `launch`, `pin`, `unpin`, `timings`
 
 | Argument | Type | Description |
 | --- | --- | --- |
@@ -125,6 +160,10 @@ Drive a workspace Thread the way the app does: resolve a workspace to its one Th
 | `project_id` | string | Limit list results to one Project. |
 | `prompt` | string | Write the message to send to the Thread. Required when action is send, reply, steer, or launch. |
 | `attachments` | array | Send files with this message. Reserve each one first with the attach action, put the bytes at the URL it returns, then name the keys here. |
+| `attachments[].storage_key` (required) | string | Name the key the attach action reserved for this file. |
+| `attachments[].name` (required) | string | Set the file name the conversation will show. |
+| `attachments[].mime_type` (required) | string | Set the file type. Images, text, PDF, and JSON are accepted. |
+| `attachments[].size` (required) | number | Set the file size in bytes. The limit is 25MB. |
 | `reply_to_message_id` | string | Answer one message in the Thread by id. Required when action is reply. |
 | `message_id` | string | Select the message to act on. Required when action is react. |
 | `emoji` | string | Set the emoji to apply to the message. Required when action is react. |
@@ -141,12 +180,26 @@ Drive a workspace Thread the way the app does: resolve a workspace to its one Th
 | `model_id` | string | Choose the model for this message. |
 | `reasoning_strength` | default, none, minimal, low, medium, high, xhigh, max | Choose the reasoning strength for this message. |
 | `context_refs` | array | Attach structured context references to this message. |
+| `context_refs[].kind` | skill, project, file, folder, thread, task, command, branch, process, terminal, error | Choose the context reference kind. |
+| `context_refs[].type` | skill, project, file, folder, thread, task, command, branch, process, terminal, error | Provide the compatibility alias for the context reference kind. |
+| `context_refs[].id` | string | Set the context reference id. |
+| `context_refs[].label` (required) | string | Set the visible label for the context reference. |
+| `context_refs[].value` | string | Set the context reference value. |
+| `context_refs[].metadata` | object | Attach additional JSON metadata to the context reference. |
 | `delivery_id` | string | Set the durable delivery identity for this message. |
 | `idempotency_key` | string | Reuse the same mutation identity when you retry this action. Required when action is react, pin, or unpin. |
 | `limit` | number | Limit the number of Threads or messages returned. |
 
-- When action is get, send, reply, steer, attach, retry, stop, react, approve, deny, launch, pin, or unpin, provide at least one of thread_id or workspace_id.
+**Rules**
+
+- When action is get, send, reply, steer, attach, retry, react, approve, deny, launch, pin, or unpin, provide at least one of thread_id or workspace_id.
 - When action is send, reply, or steer, provide at least one of delivery_id or idempotency_key.
+- `get` needs `thread_id` or `workspace_id`. `resolve` returns the Thread of a Workspace and creates it if there is none. In a Workspace where nobody has written yet, Atoi's agent may then write the first message.
+- Never send a `steer` twice. If you get no answer, read the Thread.
+- `request_id` names an approval from the `decisions` list. No action here answers a question from the `asks` list.
+- Never send `always: true`. `approve` then answers `forbidden`, because only the person can allow a kind of action from now on, in Atoi.
+- `timings` needs `thread_id` or `workspace_id`.
+- `launch` refuses `confirmation`.
 
 Example:
 
@@ -165,6 +218,10 @@ Search accessible Atoi threads, messages, projects, Tasks, files, and outputs.
 | `query` (required) | string | Enter the text to search for. |
 | `scope` | string | Limit search to one accessible record scope. |
 | `limit` | number | Limit the number of matches returned. |
+
+**Rules**
+
+- `scope` is `account` for every Workspace, `workspace:<id>` for one, or a kind of record: `all`, `chats`, `messages`, `projects`, `tasks`, `attachments`, `outputs` or `links`. Any other word is read as a Workspace id and answers `not_found`.
 
 Example:
 
@@ -190,6 +247,13 @@ List Inbox cards and answer each in its own words: keep, edit, or dismiss a memo
 | `confirmation` | boolean | Confirm the consequential Inbox decision. |
 | `limit` | number | Limit the number of Inbox items returned. |
 
+**Rules**
+
+- Every action except `list` needs `item_id`.
+- `edit` needs `text`, and `snooze` needs `snoozed_until`.
+- `approve` and `deny` need `confirmation: true`.
+- `list` covers the Personal Workspace only.
+
 Example:
 
 ```json
@@ -200,7 +264,7 @@ Returns Inbox items or decision readback as JSON text content.
 
 ## `atoi_ideas`
 
-Read the Ideas the agent wrote for this account, refresh them, answer the current ask, or dismiss a connection suggestion.
+Read the Ideas the agent wrote for this account, refresh them, answer the current ask, or dismiss a connection idea.
 
 **Actions:** `list`, `refresh`, `answer`, `dismiss`
 
@@ -208,8 +272,13 @@ Read the Ideas the agent wrote for this account, refresh them, answer the curren
 | --- | --- | --- |
 | `delivery_id` | string | Select the current ask by delivery id. |
 | `option_id` | string | The option id to choose for the ask. |
-| `connection_id` | github, slack, linear, google-workspace | The connection suggestion to dismiss. |
+| `connection_id` | github, slack, linear, google-workspace | The connection idea to dismiss. |
 | `workspace_id` | string | Read Ideas inside one Workspace by id. Personal when omitted. |
+
+**Rules**
+
+- `answer` needs `delivery_id` and `option_id`.
+- `dismiss` needs `connection_id`.
 
 Example:
 
@@ -254,6 +323,10 @@ List the plans in one Workspace or Project with their ids, titles, status and pr
 | `include_archived` | boolean | Include retired plans in the list. |
 | `limit` | number | Limit the number of plans returned. |
 
+**Rules**
+
+- `archive` and `restore` need `plan_id`, and `workspace_id` when the plan is not in the Personal Workspace.
+
 Example:
 
 ```json
@@ -283,6 +356,25 @@ List, inspect, create, update, toggle, trigger, or remove Atoi Automations with 
 | `idempotency_key` | string | Reuse the same identity when you retry a create or a trigger, so a retry does not make a second automation or run it twice. |
 | `limit` | number | Limit the number of Automations returned. |
 | `schedule` | object | Configure when the Automation runs. |
+| `schedule.type` (required) | manual, daily, interval, monthly, once | Choose the schedule type. A once schedule runs one time and then the Automation retires. |
+| `schedule.date` | string | Set the calendar date a once schedule runs on, as YYYY-MM-DD on the local clock of the time zone. |
+| `schedule.hour` | number | Set the scheduled hour on the local clock of the Automation time zone, never UTC. |
+| `schedule.minute` | number | Set the scheduled minute on that same local clock. |
+| `schedule.hourUTC` | number | Older name for schedule.hour. The same local clock, never UTC. |
+| `schedule.minuteUTC` | number | Older name for schedule.minute. The same local clock. |
+| `schedule.hours` | number | Set the interval length in hours. |
+| `schedule.daysOfWeek` | array | Set the weekdays when the Automation runs. |
+| `schedule.dayOfMonth` | number | Set the day of the month when the Automation runs. |
+
+**Rules**
+
+- Every action except `list` and `create` needs `automation_id`.
+- `create` needs `name` and `prompt`. Without a `schedule` it runs only when you `trigger` it.
+- `remove` needs `confirmation: true`.
+- `schedule.type` `daily` needs `hour`, `interval` needs `hours`, `monthly` needs `dayOfMonth` and `hour`, and `once` needs `date` and `hour`. `minute` is 0 when left out. In `daysOfWeek`, 0 is Sunday and 6 is Saturday.
+- The clock of a schedule is the Automation's own time zone. No argument here sets it, so a new Automation runs on UTC. `update` keeps the zone an Automation already has.
+- `toggle` flips the present state, so a repeated call undoes the first. `update` with `enabled` does not.
+- `list` covers the Personal Workspace only.
 
 Example:
 
@@ -290,21 +382,23 @@ Example:
 {"action":"trigger","automation_id":"aut_5k1m","input_message":"Check the candidate tag."}
 ```
 
-Returns Automation records, run receipts, or mutation readback as JSON text content.
+Returns Automation records, receipts of what they ran, or mutation readback as JSON text content.
 
 ## `atoi_channels`
 
-List and inspect user-owned Atoi Channels, open browser-native connection flows, revoke links, or send a receipt-backed test.
+List and inspect your messaging links (Telegram, Slack, push), open browser-native connection flows, revoke links, or send a receipt-backed test.
 
 **Actions:** `list`, `get`, `authorize`, `revoke`, `test`
 
 | Argument | Type | Description |
 | --- | --- | --- |
-| `channel_id` | string | Select the Channel by id. |
-| `link_id` | string | Select the connected Channel link by id. Required when action is test. |
-| `channel_kind` | telegram, slack, push | Choose the Channel provider to connect. Allowed values: telegram, slack, push. Required when action is authorize. |
-| `confirmation` | boolean | Confirm the consequential Channel action. Required when action is revoke. |
+| `channel_id` | string | Select the messaging link by id. |
+| `link_id` | string | Select the connected messaging link by id. Required when action is test. |
+| `channel_kind` | telegram, slack, push | Choose the messaging provider to connect. Required when action is authorize. |
+| `confirmation` | boolean | Confirm the consequential messaging-link action. Required when action is revoke. |
 | `idempotency_key` | string | Reuse the same mutation identity when you retry this action. Required when action is revoke or test. |
+
+**Rules**
 
 - When action is get or revoke, provide at least one of channel_id or link_id.
 
@@ -314,7 +408,7 @@ Example:
 {"action":"test","link_id":"lnk_8s3d","idempotency_key":"test_release_1"}
 ```
 
-Returns Channel state, authorization data, delivery receipts, or revocation readback as JSON text content.
+Returns link state, authorization data, delivery receipts, or revocation readback as JSON text content.
 
 ## `atoi_skills`
 
@@ -327,6 +421,10 @@ List, inspect, enable, disable, or remove user-owned Atoi Skills with durable sk
 | `skill_id` | string | Select the Skill by id. Required when action is get, enable, disable, or remove. |
 | `confirmation` | boolean | Confirm the consequential Skill action. Required when action is remove. |
 | `idempotency_key` | string | Reuse the same mutation identity when you retry this action. Required when action is enable, disable, or remove. |
+
+**Rules**
+
+- Skills that come with Atoi or with a plugin cannot be removed, only turned off. `remove` answers `forbidden` for them.
 
 Example:
 
@@ -366,10 +464,15 @@ Read canonical settings and connector state from the settings registry, set any 
 | --- | --- | --- |
 | `key` | string | Select the setting by key. Required when action is set or unset. |
 | `value` | unknown | Set the value to write. Required when action is set. |
-| `client` | web, ios, macos, tui, cli, all | Limit settings to one client surface. |
-| `connection` | openai, anthropic, google, openrouter, github, slack, linear, google-workspace | Choose the connection to authorize or disconnect. Allowed values: openai, anthropic, google, openrouter, github, slack, linear, google-workspace. Required when action is authorize or disconnect. |
+| `client` | web, ios, macos, android, tui, cli, all | Limit settings to one client surface. |
+| `connection` | openai, anthropic, google, openrouter, github, slack, linear, google-workspace | Choose the connection to authorize or disconnect. Required when action is authorize or disconnect. |
 | `confirmation` | boolean | Confirm the consequential disconnect action. Required when action is disconnect. |
 | `idempotency_key` | string | Reuse the same mutation identity when you retry this action. Required when action is set, unset, or disconnect. |
+
+**Rules**
+
+- `get` without `client` answers for the terminal app only. Use `all` for every app.
+- `disconnect` works for `github`, `slack`, `linear` and `google-workspace`.
 
 Example:
 

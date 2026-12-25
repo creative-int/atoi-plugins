@@ -1,12 +1,10 @@
 {
   "name": "@creative-int/atoi-plugins",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "repoProfile": "agent-plugin-companion",
   "companionOf": "atoi",
   "creativeInt": {
-    "repoProfile": "agent-plugin-companion",
-    "companionOf": "atoi",
     "workspaceLint": {
       "allowedRootEntries": [
         "atoi.config.ts",
@@ -44,19 +42,23 @@
   "scripts": {
     "generate": "node tooling/generate.ts",
     "check:generated": "node tooling/generate.ts --check",
+    "refresh:reference": "node tooling/refresh-reference.ts",
+    "refresh:cli": "node tooling/refresh-cli.ts",
     "typecheck": "tsc --noEmit",
     "smoke": "node tooling/smoke.ts",
-    "verify": "pnpm run check:generated && pnpm run typecheck && pnpm run smoke",
+    "test": "node --test \"tooling/**/*.test.ts\"",
+    "verify": "pnpm run check:generated && pnpm run typecheck && pnpm run smoke && pnpm run test",
     "proof:install": "node tooling/install-proof.ts",
     "proof:door": "node tooling/door-proof.ts"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
-    "typescript": "^5.9.3"
+    "typescript": "^7.1.2",
+    "yaml": "^2.9.1"
   },
   "packageManager": "pnpm@10.28.2",
   "engines": {
-    "node": ">=22 <23",
+    "node": ">=22.18 <23 || >=23.6",
     "pnpm": ">=10.28.2"
   }
 }

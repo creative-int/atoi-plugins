@@ -1,0 +1,399 @@
+{
+  "version": "0.3.4",
+  "topics": {
+    "account": {
+      "login": null,
+      "status": null,
+      "logout": [
+        "--json"
+      ],
+      "session": null
+    },
+    "auth": {},
+    "automation": {
+      "list": [
+        "--enabled-only",
+        "--json",
+        "--project",
+        "--workspace"
+      ],
+      "get": null,
+      "create": null,
+      "update": null,
+      "toggle": null,
+      "trigger": null,
+      "remove": null
+    },
+    "bridge": {},
+    "channel": {
+      "list": [
+        "--json"
+      ],
+      "view": [
+        "--json"
+      ],
+      "get": [
+        "--json"
+      ],
+      "authorize": [
+        "--json"
+      ],
+      "test": [
+        "--idempotency-key",
+        "--json",
+        "--link"
+      ],
+      "revoke": [
+        "--confirm",
+        "--idempotency-key",
+        "--json",
+        "--link"
+      ]
+    },
+    "companion": {},
+    "computer": {
+      "list": null,
+      "get": null,
+      "rename": null,
+      "set-policy": null,
+      "open": null
+    },
+    "connect": {},
+    "connector": {
+      "list": [
+        "--json"
+      ],
+      "get": [
+        "--json"
+      ],
+      "connect": [
+        "--json"
+      ],
+      "disconnect": [
+        "--confirm",
+        "--idempotency-key",
+        "--json"
+      ]
+    },
+    "doctor": {},
+    "help": {},
+    "inbox": {
+      "list": [
+        "--json",
+        "--limit",
+        "--status",
+        "--workspace"
+      ],
+      "approve": null,
+      "deny": null,
+      "snooze": null
+    },
+    "login": {},
+    "logout": {},
+    "mcp": {
+      "status": null,
+      "config": null,
+      "serve": null
+    },
+    "memory": {},
+    "mono": {},
+    "plugin": {
+      "list": [
+        "--json"
+      ],
+      "view": [
+        "--json"
+      ],
+      "install": [
+        "--from",
+        "--idempotency-key",
+        "--json",
+        "--version"
+      ],
+      "enable": [
+        "--idempotency-key",
+        "--json"
+      ],
+      "disable": [
+        "--idempotency-key",
+        "--json"
+      ],
+      "remove": [
+        "--confirm",
+        "--idempotency-key",
+        "--json"
+      ],
+      "sync": [
+        "--from",
+        "--json"
+      ]
+    },
+    "project": {
+      "list": [
+        "--archived",
+        "--json",
+        "--workspace"
+      ],
+      "create": [
+        "--branch",
+        "--description",
+        "--directory",
+        "--idempotency-key",
+        "--instructions",
+        "--json",
+        "--kind",
+        "--name",
+        "--profile",
+        "--repo",
+        "--workspace"
+      ],
+      "get": null,
+      "update": [
+        "--description",
+        "--idempotency-key",
+        "--instructions",
+        "--json",
+        "--name",
+        "--profile"
+      ],
+      "attach": [
+        "--branch",
+        "--directory",
+        "--idempotency-key",
+        "--json",
+        "--repo"
+      ],
+      "source": [
+        "--json"
+      ],
+      "status": [
+        "--directory",
+        "--json",
+        "--preview-url"
+      ],
+      "changes": [
+        "--json",
+        "--task"
+      ],
+      "archive": [
+        "--confirm",
+        "--idempotency-key",
+        "--json"
+      ],
+      "restore": [
+        "--idempotency-key",
+        "--json"
+      ]
+    },
+    "relay": {},
+    "repo": {
+      "discover": null,
+      "list": null,
+      "attach": null
+    },
+    "search": {
+      "query": null
+    },
+    "settings": {
+      "list": null,
+      "get": null,
+      "set": null,
+      "schema": null
+    },
+    "skill": {
+      "list": [
+        "--json"
+      ],
+      "view": [
+        "--json"
+      ],
+      "get": [
+        "--json"
+      ],
+      "enable": [
+        "--idempotency-key",
+        "--json"
+      ],
+      "disable": [
+        "--idempotency-key",
+        "--json"
+      ],
+      "remove": [
+        "--confirm",
+        "--idempotency-key",
+        "--json"
+      ]
+    },
+    "status": {},
+    "task": {
+      "list": [
+        "--json",
+        "--limit",
+        "--project",
+        "--thread",
+        "--workspace"
+      ],
+      "start": null,
+      "get": null,
+      "changes": [
+        "--json"
+      ],
+      "apply": [
+        "--confirm",
+        "--directory",
+        "--expected-change-set-fingerprint",
+        "--expected-change-set-id",
+        "--idempotency-key",
+        "--json"
+      ],
+      "draft-pr": [
+        "--body",
+        "--confirm",
+        "--expected-change-set-fingerprint",
+        "--expected-change-set-id",
+        "--head",
+        "--idempotency-key",
+        "--json",
+        "--title"
+      ],
+      "wait": null,
+      "cancel": null,
+      "continue": null
+    },
+    "thread": {
+      "list": [
+        "--json",
+        "--limit",
+        "--project",
+        "--workspace"
+      ],
+      "resolve": [
+        "--json",
+        "--workspace"
+      ],
+      "get": null,
+      "objects": [
+        "--json",
+        "--limit",
+        "--thread"
+      ],
+      "send": [
+        "--context-ref",
+        "--context-refs",
+        "--delivery-id",
+        "--idempotency-key",
+        "--json",
+        "--model",
+        "--prompt",
+        "--reasoning",
+        "--thread"
+      ],
+      "reply": [
+        "--delivery-id",
+        "--idempotency-key",
+        "--json",
+        "--model",
+        "--prompt",
+        "--reasoning",
+        "--reply-to",
+        "--thread"
+      ],
+      "steer": [
+        "--delivery-id",
+        "--idempotency-key",
+        "--json",
+        "--model",
+        "--prompt",
+        "--reasoning",
+        "--thread"
+      ],
+      "answer": [
+        "--json",
+        "--pick",
+        "--question",
+        "--request",
+        "--text",
+        "--thread"
+      ],
+      "retry": [
+        "--json",
+        "--model",
+        "--reasoning",
+        "--thread"
+      ],
+      "stop": [
+        "--json",
+        "--thread"
+      ],
+      "react": [
+        "--emoji",
+        "--idempotency-key",
+        "--json",
+        "--message",
+        "--reaction",
+        "--thread"
+      ],
+      "approve": [
+        "--always",
+        "--confirm",
+        "--json",
+        "--request",
+        "--thread"
+      ],
+      "deny": [
+        "--confirm",
+        "--json",
+        "--request",
+        "--thread"
+      ],
+      "launch": [
+        "--brief",
+        "--computer",
+        "--confirm",
+        "--json",
+        "--model",
+        "--place",
+        "--profile",
+        "--project",
+        "--prompt",
+        "--thread",
+        "--title"
+      ],
+      "pin": [
+        "--idempotency-key",
+        "--json"
+      ],
+      "unpin": [
+        "--idempotency-key",
+        "--json"
+      ]
+    },
+    "tui": {},
+    "upgrade": {},
+    "version": {},
+    "workspace": {
+      "create": null,
+      "update": null,
+      "list": null,
+      "show": null,
+      "bind": null,
+      "status": null,
+      "changes": null,
+      "clear": null
+    }
+  },
+  "confirmed": {
+    "mcp status": [
+      "--probe"
+    ],
+    "task continue": [
+      "--confirm",
+      "--place",
+      "--prompt"
+    ]
+  },
+  "avoid": [
+    "settings get",
+    "settings list"
+  ]
+}

@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "atoi",
-  "version": "0.3.0",
-  "description": "Work in Atoi from the agent you are already in: Projects, Workspaces, the Workspace Thread, governed Tasks with change sets and proof, search, Inbox decisions, and receipts for every action.",
+  "version": "0.4.0",
+  "description": "Work in Atoi from your coding agent: read and write in your Workspaces' Threads, run Tasks and review their changes and proof, search, and answer what waits in your Inbox.",
   "author": {
     "name": "creative-int",
     "email": "support@creative-int.com",
@@ -25,7 +25,7 @@
       "interface": {
         "displayName": "Atoi",
         "shortDescription": "Work in Atoi from the agent you are already in",
-        "longDescription": "Atoi brings its governed verbs into Codex: Projects and Workspaces, the Workspace Thread, Tasks with change sets and proof, search, Inbox decisions, Ideas, plans, automations, channels, skills, settings, usage, and a readiness check. Consequential actions raise the same approval card a person gets, and every action leaves a receipt you can read back in Atoi.",
+        "longDescription": "Your Atoi account in Codex: Workspaces and Projects, the Thread each Workspace keeps with Atoi's agent, Tasks with change sets and proof, search, Inbox decisions, Ideas, plans, automations, channels, skills, settings and usage. Codex works with your Atoi login and acts as you, so keep tool approval on for calls that change something. Atoi lets only you approve what it marks as high risk, and only in Atoi. Your agent can approve other requests after your yes. Needs the Atoi CLI.",
         "developerName": "creative-int",
         "category": "Developer Tools",
         "capabilities": [
@@ -34,9 +34,9 @@
         ],
         "websiteURL": "https://atoi.app",
         "defaultPrompt": [
-          "What is waiting for me in my Atoi inbox?",
-          "Start a safe Atoi task that audits this project.",
-          "Review the change set on my latest Atoi task."
+          "What is waiting for me in my Atoi Inbox?",
+          "Start an Atoi Task that audits this project without changing it.",
+          "Show me the changes from my latest Atoi Task."
         ],
         "composerIcon": "./assets/logo.png",
         "logo": "./assets/logo.png"
