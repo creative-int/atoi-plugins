@@ -1,147 +1,223 @@
 # Work and proof in Atoi
 
-How a governed Task moves from a prompt to an applied change, and what to
-report at each step.
+What Atoi returns while a Task runs, what each word means, and what to do when a
+call is refused.
 
-## One model on every surface
+- [Task states](#task-states)
+- [When nothing started](#when-nothing-started)
+- [Safety profiles](#safety-profiles)
+- [Proof and checks](#proof-and-checks)
+- [The change set](#the-change-set)
+- [Acting on exactly what the person saw](#acting-on-exactly-what-the-person-saw)
+- [Keys for retries](#keys-for-retries)
+- [Apply on the person's computer](#apply-on-the-persons-computer)
+- [Draft pull request](#draft-pull-request)
+- [Reporting a Project's source](#reporting-a-projects-source)
+- [When a call is refused](#when-a-call-is-refused)
+- [Handing work over](#handing-work-over)
 
-The web, native apps, terminal, TUI and these tools are interfaces to one
-store:
+## Task states
 
-1. A Project holds durable intent and a default Task profile.
-2. For code work, the Project has one stable source binding: repository,
-   branch, and an optional directory.
-3. A Task is durable work inside the Project.
-4. Its outcome is Result, Changes, Checks and Proof, kept separate.
+`atoi_tasks` `get` returns one of five states. Repeat the word it returns.
 
-Do not invent a second project, task or proof schema on your side.
+| `status` | Meaning | What you do |
+| --- | --- | --- |
+| `queued` | Accepted, not started | Wait |
+| `running` | Working now | Wait |
+| `needs-you` with an approval in `asks` | Waits for the person's decision | Show it to them, then `approve` or `deny` through `atoi_threads` or `atoi_inbox` |
+| `needs-you` with empty `asks` | The run was interrupted | Report the summary. The person continues it in Atoi |
+| `done` | Finished. This says nothing about how good the result is | Read Result, Changes, Checks and Proof |
+| `failed` | Stopped. `result.cancellation` is `true` when a person stopped it | Report the summary. Do not call it done |
 
-## Task profiles
+`cancel` stops a Task. `continue` works only after `done` or `failed`, needs a
+`prompt`, and starts a new Task. On an open Task it answers `conflict`.
 
-- `safe`: inspection, diagnosis, audits. The Task does not prepare changes.
-- `workspace-write`: the Task may prepare an authoritative change set.
+## When nothing started
 
-A profile governs the Task. It never pre-approves a later `apply` or
-`draft-pr`.
+`start`, `continue` and a Thread's `launch` can succeed and return no `task`:
 
-## Reading state literally
+- `precondition`: the Project has no usable source. Bind it first.
+- `placementRequired`: the person has to choose or allow a computer in Atoi. Pass
+  on the message and the link.
 
-Report whatever status Atoi returns, in its own words:
+Atoi also joins requests that look the same. The same prompt with the same
+`safety_profile` in the same Project, while the first Task is open or within ten
+minutes after it was done, returns that first Task. So does a key you already used,
+even with another prompt. Check what the Task you get back is about, and say so when
+it is an old one.
 
-- queued and running are not done.
-- A paused run is waiting on someone: an approval, a steer, or a park.
-- failed and canceled are not success.
-- A completed Task with no change set changed no files. Report its Result and
-  Proof, and do not invent changes.
-- Proof has its own status: verified, partial, unverified, failed or none.
-  A change set is prepared only from verified proof.
+## Safety profiles
 
-## The authoritative change set
+- `safe`: reading, diagnosis and audits. The Task cannot change files.
+- `workspace-write`: the Task may prepare changes.
 
-`atoi_tasks` with `{"action": "changes", "task_id": "<id>"}` (terminal:
-`atoi task changes <id> --json`) returns the change set to review. The fields
-that matter are its id, status, fingerprint, files and operations, blockers,
-checks, and receipt id.
+Always send one. Without it Atoi uses the Project's default, which can be
+`workspace-write`. A profile never approves a later `apply` or `draft-pr`.
 
-Only a change set whose status is `verified` can be applied or published;
-Atoi refuses the others. A file list in a model message is not a substitute for
-this artifact.
+## Proof and checks
 
-## Stale-change protection
+Proof is a receipt id with a list of claims, and each claim has its own status.
+Name every claim that is not `verified`, with its status. Do not fold them into
+one word. Checks belong to the Task, next to its change set, and are reported the
+same way.
 
-A Task can continue and produce a new change set between your inspection and
-the person's confirmation. Bind the action to what they saw:
+## The change set
 
-- tools: `change_set_id` and `change_set_fingerprint`
-- terminal: `--expected-change-set-id` and `--expected-change-set-fingerprint`
+`atoi_tasks` with `{"action": "changes", "task_id": "<task-id>"}`, or
+`atoi task changes <task-id> --json` in the terminal, always returns one. Read its
+`status` first:
 
-If either no longer matches, the action fails instead of acting on a different
-artifact. Inspect again and ask again.
+| `status` | Meaning |
+| --- | --- |
+| `verified` | Can be applied or published |
+| `unverified` | Has files, but `blockers` says why it cannot be used yet |
+| `unavailable` | Has no file content to apply. `blockers` says whether nothing changed or a changed file could not be captured |
 
-## Idempotency
+The blockers decide the next step:
 
-Keep one key per decision and reuse it on every retry:
+- **The base revision has not been reported.** Another run does not help. If nobody
+  has pushed to the branch since the Task started, report it as in the skill's third
+  step for Tasks, then read the change set again. If somebody has, see
+  [When the branch has moved](#when-the-branch-has-moved).
+- **The repository and branch are not bound.** Bind the source.
+- **A file cannot be carried.** That file changed, and the change set holds nothing
+  or only a part of it. Name it.
+- **The Task is not complete, or its proof is not verified.** Ask the person
+  whether to follow up with `continue`. That is a new run and uses credit again.
 
-- apply: `apply:<fingerprint>`
-- draft pull request: `draft-pr:<fingerprint>`
+A list of files in a message never replaces the change set.
 
-These are the keys the terminal derives by default. A retry with the same key
-resolves to the same governed action. Never reuse a key for a different
-fingerprint, and never mint a new key only because a response did not arrive.
+### When the branch has moved
 
-## Apply locally
+Do not report a newer revision to make an old change set fit. Tell the person that
+the branch has moved, and offer to report the new base and start a new Task from
+it. `atoi task apply` in the terminal stops when the checkout is at another revision
+or a file there is different.
 
-The tools run on Atoi's servers and cannot write to the person's checkout. An
-`atoi_tasks` `apply` records or prepares the governed action; with
-`applied_revision` it records a revision a trusted host produced.
+## Acting on exactly what the person saw
 
-The terminal does both halves from the checkout: it records the action, applies
-the verified operations, and reports the revision back.
+A follow-up can make a new change set between your reading and the person's yes.
+So `apply` and `draft-pr` always name what they saw:
+
+- in the tools, `change_set_id` and `change_set_fingerprint`
+- in the terminal, `--expected-change-set-id` and
+  `--expected-change-set-fingerprint`
+
+If either has changed, Atoi refuses. Read the change set again and ask again.
+
+## Keys for retries
+
+A key names one decision. Send the same key when you repeat a call because no
+answer came. Use a new key for new work, and never reuse one for something else.
+
+| Call | Key |
+| --- | --- |
+| `apply` | `apply:<fingerprint>` |
+| `draft-pr` | `draft-pr:<fingerprint>` |
+| `atoi_threads` `send`, `reply` | `delivery_id` |
+| `atoi_threads` `steer` | `delivery_id`, but never send a `steer` twice. Read the Thread instead |
+| `atoi_tasks` `start`, `continue`; `atoi_threads` `launch` | `idempotency_key` |
+| `atoi_workspace` `create`; `atoi_automations` `create`, `trigger` | `idempotency_key`. Without one, a repeated call makes or runs a second one |
+
+The terminal uses the same keys for `apply` and `draft-pr`. `toggle` on an
+Automation takes no key and flips the state each time. Use `update` with
+`enabled`.
+
+## Apply on the person's computer
+
+The tools run on Atoi's servers and cannot write to the person's files. An
+`atoi_tasks` `apply` records the action. Send `applied_revision` only for a
+revision that you saw applied, because Atoi records it on your word.
+
+The terminal does both halves in the checkout: it applies the verified files and
+reports the revision back.
 
 ```sh
 atoi task apply <task-id> --confirm \
-  --expected-change-set-id <id> \
+  --expected-change-set-id <change-set-id> \
   --expected-change-set-fingerprint <fingerprint> \
   [--directory <path>] --json
 ```
 
-Its result carries `localApply`. An already-applied result is an idempotent
-confirmation, not a second write. Afterwards read `git status --short` and
-`atoi project status <project-id> --json` from the same checkout.
+Its result has `localApply`. If that says the change was already applied, it
+confirms the earlier write and is not a second one. Afterwards run
+`git status --short` in the same checkout.
+
+Stop before you apply when:
+
+- **the checkout is not the Project's repository and branch.** Report both.
+- **the checkout has unrelated changes.** Name the files. Do not reset, stash or
+  overwrite them.
 
 ## Draft pull request
 
 ```sh
 atoi task draft-pr <task-id> --confirm \
-  --expected-change-set-id <id> \
+  --expected-change-set-id <change-set-id> \
   --expected-change-set-fingerprint <fingerprint> \
-  [--head <branch>] [--title <title>] [--body <body>] --json
+  [--head atoi/<name>] [--title <title>] [--body <body>] --json
 ```
 
-With tools: `atoi_tasks` `draft-pr` with `task_id`, `change_set_id`,
-`change_set_fingerprint`, `confirmation: true`, `idempotency_key`, and optional
+With the tools: `atoi_tasks` `draft-pr` with `task_id`, `change_set_id`,
+`change_set_fingerprint`, `confirmation: true` and `idempotency_key`. You may add
 `head_branch`, `pull_request_title` and `pull_request_body`.
 
-The pull request exists only when the result includes its URL or an explicit
-published state. A prepared receipt is pending, not published.
+- Leave the branch name out or start it with `atoi/`. Atoi refuses any other.
+- The person needs GitHub connected in Atoi. If it is not, the call is
+  `forbidden`.
+- The base branch on GitHub must still be at the reported base revision. If it
+  moved, the call answers `conflict`, and
+  [reporting the new one is not the way out](#when-the-branch-has-moved).
 
-## Source truth
+The pull request exists only when the result has its URL. A `prepared` receipt is
+still open. After you fix the cause, read the change set again. If it is the same
+one, repeat the call with the same key. If not, show it and ask again.
 
-`atoi_workspace` `report` records source facts that someone supplies:
-revisions, `dirty`, `ahead` and `behind`, `sync_state` (unknown, in-sync,
-ahead, behind, diverged), `preview_status` (unknown, ready, unavailable), and
-`supplied_by` (connected-host, cloud, operator). It does not inspect a
-checkout itself. From a real checkout, `atoi project status <id> --json`
-inspects Git and checks it against the binding. `unknown` is a real state, so
-keep it.
+## Reporting a Project's source
 
-## Failure handling
+`atoi project status <project-id> --json` reads Git in the checkout, compares it
+with the Project's source and reports what it finds to Atoi. It refuses a checkout of
+another repository or branch. Run it only in a clean checkout that is level with the remote
+branch. Otherwise it reports a base revision that the branch on GitHub is not at,
+and a later draft pull request answers `conflict`.
 
-- **Change set not verified:** stop. Report the blockers and ask whether to
-  continue the Task.
-- **Checkout does not match the binding:** stop before a local apply. Report
-  the bound and the observed repository and branch.
-- **Unrelated dirty files:** name them. Do not reset, stash or overwrite
-  them.
-- **Fingerprint changed:** inspect again and get a new confirmation.
-- **Action timed out:** read the Task again, or retry with the same
-  idempotency key.
-- **Publication prepared but not published:** report the action id and
-  receipt as pending.
+`atoi_workspace` `report` records what you tell it and looks at nothing. Send it
+only what you have seen. `unknown` is an honest answer, so keep it.
 
-## Handoff
+## When a call is refused
 
-A good handoff:
+An error has a `code`. A refusal is an answer: do not look for another way to the
+same end.
+
+| `code` | Usual meaning | What you do |
+| --- | --- | --- |
+| `invalid_request` | A field is missing or has the wrong form, or `confirmation` was not sent | Check the tool's rules in [tools.md](tools.md). Never add `confirmation` just to get past it |
+| `unauthenticated` | The login is missing or has ended | Ask the person to run `atoi account login`, then to restart the client |
+| `forbidden` | This account, or this route, may not do it | Tell the person. If it was an approval, they give it in Atoi |
+| `not_found` | A wrong id, or something this account cannot see | Read the ids again. Check the Workspace and the account |
+| `conflict` | Things have moved on: another change set, a Task that is still open, an approval that expired | Read the object again, then ask again |
+| `in_progress` | The same message is still being answered | Wait, then read the Thread |
+| `rate_limited` | Too many calls | Wait, then call less often |
+| `payment_required` | The person has no credit for this | Pass on the message. The person decides |
+| `not_enabled` | Atoi has this turned off | Say so and stop |
+| `internal_error` | Atoi failed | Try once more with the same key, then report it |
+
+If a call times out, read the object first. Then repeat the call with the same
+key, except a `steer`.
+
+## Handing work over
+
+A good handover:
 
 ```text
-Workspace: Atlas (<workspace-id>)  Project: Website (<project-id>)
-Source: owner/repository @ main, in-sync at <revision>
-Task: <task-id> — completed
-Result: implemented the pricing page copy change
-Changes: change set <change-set-id> verified, fingerprint <fingerprint>, 3 files
-Checks: unit tests and typecheck passed
-Proof: receipt <receipt-id>
-Next decision: apply locally or open a draft pull request
+Workspace: Atlas (<workspace-id>)   Project: Website (<project-id>)
+Source: owner/repository, branch main, in sync at <revision>
+Task: <task-id>, done
+Result: changed the text of the pricing page
+Changes: change set <change-set-id>, verified, fingerprint <fingerprint>, 3 files
+Checks: unit tests and type check passed
+Proof: receipt <receipt-id>, 4 of 4 claims verified
+Next decision: apply it here, or open a draft pull request
 ```
 
 A bad one:
@@ -150,5 +226,4 @@ A bad one:
 Done. The changes are shipped.
 ```
 
-The bad one collapses identity, source truth, Task state, checks, proof and the
-action boundary into a claim nobody can check.
+Nobody can check the second one.

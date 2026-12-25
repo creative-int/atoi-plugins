@@ -13,30 +13,50 @@
 
 ---
 
-The Atoi plugin brings Atoi into Claude Code, Codex and Cursor. Your agent gets
-the fifteen operator tools Atoi ships (your Workspaces and Projects, the
-Workspace Thread it can send to and steer, Tasks with change sets and proof,
-search, Inbox decisions, Ideas, plans, automations, channels, skills,
-settings, usage and a readiness check) plus a skill that teaches it how to use
-them. It acts with exactly the authority of your own account, never without
-your confirmation on a consequential step, and everything it does leaves a
-receipt you can read back in Atoi.
+The Atoi plugin lets the agent in Claude Code, Codex or Cursor work in your Atoi
+account. It adds fifteen Atoi tools, for your Workspaces and Projects, the Thread
+each Workspace has with Atoi's agent, Tasks and the changes they make, search,
+your Inbox and more. It also adds a skill that teaches your agent how to use them.
+
+## What your agent can do in your name
+
+- **It works with your login.** It can read what you can read, and it sends, starts
+  and changes things as you. In a shared Workspace, everyone sees its messages
+  under your name.
+- **Your client's tool approval is your lock.** The skill tells the agent to ask
+  before it sends, spends or changes something, but nothing outside your client
+  makes it ask. Most `atoi_*` tools both read and change things, and allowing a tool
+  allows all it can do. [Let your agent read without asking](docs/permissions.md)
+  shows how to keep the two apart.
+- **Some approvals stay with you.** Atoi lets only you approve what it marks as high
+  risk, and only in Atoi. Your agent can approve other requests after your yes.
+- **It can cost money.** Every reply in a Thread, every Task and every automation
+  runs on the model accounts you connected to Atoi. A Task in Atoi's cloud also uses
+  your Atoi credit. Ask your agent for `atoi_usage` to see what your turns cost.
+- **You can end it.** `atoi account logout` takes the access away. It needs a
+  connection to Atoi, so check that it reports success.
 
 ## Install
 
 <!-- AUTO-GENERATED:INSTALL START -->
 
-### 1. Connect the Atoi CLI once
+### 1. Install the Atoi CLI and sign in
 
-Every client reaches Atoi through the installed CLI, which keeps your operator token in the system keychain and forwards each call to Atoi's authenticated MCP endpoint. Nothing in this repository holds a credential.
+The plugin reaches Atoi through the Atoi CLI on your computer.
+
+The CLI needs macOS or Linux, Node 22 or newer, and npm, pnpm or bun.
 
 ```sh
-npm install -g @creative-int/atoi-cli
+curl -fsSL https://atoi.app/install.sh | bash
 atoi account login
 atoi mcp status --probe
 ```
 
-`atoi account login` opens browser device authorization for your operator identity. It is not `atoi login`, which pairs a Computer. `atoi mcp status --probe` then checks the whole path: your login, the endpoint, and the tools Atoi returns. If you prefer a script, `curl -fsSL https://atoi.app/install.sh | bash` installs the same CLI.
+- If the installer says that a folder is not on your PATH, add that folder, open a new terminal and carry on with the next line.
+- `atoi account login` opens your browser to sign you in. It is not `atoi login`, which pairs a computer.
+- `atoi mcp status --probe` checks your login, the connection and the tools Atoi returns.
+
+On macOS the CLI keeps your token in the Keychain. On Linux it keeps it in `~/.atoi/secrets.json`, a file only your account can read. Nothing in this repository holds a credential.
 
 ### 2. Install the plugin in your client
 
@@ -47,7 +67,7 @@ atoi mcp status --probe
 /plugin install atoi@atoi
 ```
 
-The same two steps from a shell are `claude plugin marketplace add creative-int/atoi-plugins` and `claude plugin install atoi@atoi`.
+Then run `/reload-plugins` or start a new session. From a shell, the same two steps are `claude plugin marketplace add creative-int/atoi-plugins` and `claude plugin install atoi@atoi`.
 
 #### Codex
 
@@ -56,7 +76,7 @@ codex plugin marketplace add creative-int/atoi-plugins
 codex plugin add atoi@atoi
 ```
 
-Start a new Codex session afterwards; `codex mcp list` shows the `atoi` server.
+Then start a new Codex session. `codex mcp list` shows the `atoi` server.
 
 #### Cursor
 
@@ -65,84 +85,132 @@ git clone https://github.com/creative-int/atoi-plugins.git
 cursor-agent --plugin-dir ./atoi-plugins/plugins/atoi
 ```
 
-`plugins/atoi` is a standard Agent Plugin: Cursor reads its `plugin.json`, `skills/` and `mcp.json` directly.
+This loads the plugin in Cursor's terminal agent for one session. It was last proven with version 2026.09.15. The Cursor app and Cursor's own marketplace command have not been tried yet.
 
 #### Any other agent
 
-Point the agent at [`plugins/atoi/skills/atoi/SKILL.md`](plugins/atoi/skills/atoi/SKILL.md) and give it the same MCP server: `atoi mcp serve` over stdio.
+Give the agent this MCP server. Most clients read it from a JSON file in this form:
+
+```json
+{
+  "mcpServers": {
+    "atoi": { "command": "atoi", "args": ["mcp", "serve"] }
+  }
+}
+```
+
+Then add the skill. `npx skills add creative-int/atoi-plugins` copies it for the agents it finds, or you can point your agent at [`plugins/atoi/skills/atoi/SKILL.md`](plugins/atoi/skills/atoi/SKILL.md).
 
 <!-- AUTO-GENERATED:INSTALL END -->
 
-## What your agent can do
+## Check, update, remove
+
+<!-- AUTO-GENERATED:MANAGE START -->
+
+Claude Code and Cursor keep the version you have until you update it. Codex can fetch a newer one by itself when it starts. Update now and then, and when something in Atoi has changed.
+
+| | Claude Code | Codex |
+| --- | --- | --- |
+| Check | `claude plugin list` | `codex plugin list` |
+| Update | `claude plugin marketplace update atoi`, then `claude plugin update atoi@atoi` | `codex plugin marketplace upgrade atoi` |
+| Remove | `claude plugin uninstall atoi@atoi` | `codex plugin remove atoi@atoi` |
+
+Start a new session after each of these. In Cursor, run `git pull` in the clone to update. To update the CLI, run its installer again.
+
+To take away an agent's access to Atoi, run `atoi account logout`. It signs this computer's CLI out, and every client that uses the plugin loses access. If it reports an error, for example because Atoi cannot be reached, you are still signed in: run it again.
+
+### If something does not work
+
+| What you see | What to do |
+| --- | --- |
+| `Executable not found in $PATH`, or `atoi: command not found` | The Atoi CLI is not installed, or its folder is not on the PATH of the program that starts your agent. Do step 1, then restart the client |
+| The `atoi` server fails or closes its connection | You are probably signed out. Run `atoi account login`, then restart the client |
+| `Atoi operator login required` | Run `atoi account login`, then restart the client |
+| The tools are there but every call fails | Run `atoi mcp status --probe`. It names the part that fails, or says `fetch failed` when it cannot reach Atoi |
+| `MCP tool call cancelled: interactive approval is unavailable` in `codex exec` | Codex asks before each Atoi tool, and nobody is there to answer. [Allow the tools it needs](docs/permissions.md#codex) |
+| The plugin or marketplace is called `abbie` | That is this plugin's old name. Run `claude plugin marketplace remove abbie`, then do step 2 |
+| The agent cannot approve something in Atoi | Some approvals can only be given in Atoi. Open Atoi and approve it there |
+| An update says you are current, but the version is old | Run `claude plugin marketplace update atoi` first. Claude Code does not look again within 30 seconds |
+
+Still stuck? [Open an issue](https://github.com/creative-int/atoi-plugins/issues) with your client's version, the output of `atoi --version` and the message you see. Leave out ids and tokens. For a security problem, read [SECURITY.md](SECURITY.md).
+
+<!-- AUTO-GENERATED:MANAGE END -->
+
+## The tools
 
 <!-- AUTO-GENERATED:TOOLS START -->
 
 | Tool | What it does |
 | --- | --- |
-| `atoi_projects` | List, get, create, update, archive, or restore governed Atoi Projects. A list answers one Workspace: workspace_id, or your Personal Workspace when none is given. |
-| `atoi_workspace` | Create or list your Atoi Workspaces, or show and bind the stable source associated with an Atoi Project. |
-| `atoi_tasks` | List, get, start, cancel, continue, inspect, apply, or publish authoritative Atoi Task change sets. Poll get for wait semantics. |
-| `atoi_threads` | Drive a workspace Thread the way the app does: resolve a workspace to its one Thread, list, inspect pending decisions, send, reply, steer, attach a file to the turn that carries it, retry, stop, react, approve or deny, launch a Task, pin, unpin, or read where the wait after each send went, through the authenticated operator surface. |
-| `atoi_search` | Search accessible Atoi threads, messages, projects, Tasks, files, and outputs. |
-| `atoi_inbox` | List Inbox cards and answer each in its own words: keep, edit, or dismiss a memory card; approve or deny an approval; snooze any card. |
-| `atoi_ideas` | Read the Ideas the agent wrote for this account, refresh them, answer the current ask, or dismiss a connection suggestion. |
-| `atoi_usage` | Read what this person's turns cost: today, the last days, and the models that spent it, from the model-decision receipts. |
-| `atoi_plan` | List the plans in one Workspace or Project with their ids, titles, status and progress, or retire or restore one of the person's plans. |
-| `atoi_automations` | List, inspect, create, update, toggle, trigger, or remove Atoi Automations with schedule and receipt readback. |
-| `atoi_channels` | List and inspect user-owned Atoi Channels, open browser-native connection flows, revoke links, or send a receipt-backed test. |
-| `atoi_skills` | List, inspect, enable, disable, or remove user-owned Atoi Skills with durable skill receipts. |
-| `atoi_plugins` | List, inspect, install, enable, disable, or remove the pinned first-party Atoi plugin release with durable plugin receipts. |
-| `atoi_settings` | Read canonical settings and connector state from the settings registry, set any writable non-secret setting by key, return one setting to the default it came from, or connect and disconnect browser-owned Atoi connections. |
-| `atoi_doctor` | Return the canonical Atoi runtime readiness ledger and compact receipt without promoting unobserved checks to ready. |
+| `atoi_projects` | List, open, create, change, archive and restore Projects |
+| `atoi_workspace` | List, create and rename Workspaces; show and set the repository a Project works on |
+| `atoi_tasks` | Start a Task, follow it, stop it, and review, apply or publish the changes it made |
+| `atoi_threads` | Read and write in the Thread of a Workspace, give or refuse approvals, and start a Task from there |
+| `atoi_search` | Search Threads, messages, Projects, Tasks, files and results |
+| `atoi_inbox` | Read what is waiting for you, and answer, keep, dismiss or snooze it |
+| `atoi_ideas` | Read the Ideas Atoi wrote for you, refresh them, answer one or dismiss one |
+| `atoi_usage` | Read what your use of Atoi cost, by day and by model |
+| `atoi_plan` | List plans, and archive or restore one |
+| `atoi_automations` | List, create, change, run and remove Automations |
+| `atoi_channels` | List, connect, test and disconnect message channels such as Slack and Telegram |
+| `atoi_skills` | List the skills in your Atoi account, and turn one on or off or remove it |
+| `atoi_plugins` | List Atoi's own plugins, and install one, turn it on or off or remove it |
+| `atoi_settings` | Read and change settings, and connect or disconnect services such as GitHub |
+| `atoi_doctor` | Check whether Atoi is ready to work for you |
 
 <!-- AUTO-GENERATED:TOOLS END -->
 
-The table is generated from the MCP reference Atoi ships
-(`tooling/reference/`). The skill in
-[`plugins/atoi/skills/atoi`](plugins/atoi/skills/atoi/SKILL.md) teaches the
-order of work: read before you write, resolve the Workspace's Thread, run
-Tasks under a safety profile, and cross every mutation boundary with the
-person's explicit confirmation and a stable idempotency key.
+Each tool's arguments, rules and an example are in
+[tools.md](plugins/atoi/skills/atoi/references/tools.md). The
+[skill](plugins/atoi/skills/atoi/SKILL.md) is what your agent reads: whose words
+to trust, when to ask you, and how to run, review and apply a Task.
 
 ## How it connects
 
 ```text
-your agent ──stdio──▶ atoi mcp serve ──HTTPS + bearer──▶ Atoi /mcp
-                      (token from your keychain)
+your agent ──▶ atoi mcp serve ──HTTPS──▶ Atoi
+               (on your computer, with your login)
 ```
 
-The plugin declares one MCP server, `atoi mcp serve`. The CLI reads your
-operator token from the system keychain and forwards each call to Atoi's
-authenticated `/mcp` endpoint (`atoi mcp status` prints it). No manifest,
-example or skill in this repository contains a credential.
+The plugin declares one MCP server, `atoi mcp serve`. The Atoi CLI adds your login
+to each call and passes it on to Atoi. The plugin itself never sees a token.
 
-ChatGPT and Claude.ai cannot start a local process, so they need Atoi's hosted
-OAuth connection at `https://atoi.app/api/mcp`, which is not available yet.
-[`docs/proofs/door`](docs/proofs/door/README.md) records its discovery chain as
-a hosted client meets it; the plugin switches to the remote door only once
-that proof is green.
+ChatGPT and Claude.ai cannot start a program on your computer, so they need Atoi's
+hosted address, `https://atoi.app/api/mcp`. On 2026-09-22 that address passed all
+19 checks of how a client finds its sign-in
+([receipts](docs/proofs/door/README.md)). Nobody has yet shown a real client
+signing in through it, so this plugin stays with the CLI.
+
+## What has been tested
+
+The steps for Claude Code, Codex and Cursor are listed under Install only after they
+have been run in the real client. The
+[install receipts](docs/proofs/install/README.md) say which version, which client
+and what each one loaded, failures included. The steps for any other agent were
+tried by hand and have no receipt. No receipt shows a signed-in client working in
+Atoi yet.
 
 ## Repository layout
 
 ```text
-plugins/atoi/                    the plugin (Agent Plugins 1.0.0)
-  plugin.json                    portable manifest; Codex presentation under extensions.com.openai
-  mcp.json                       portable MCP configuration
-  skills/                        the skills your agent loads
-  assets/
-.claude-plugin/marketplace.json  Claude Code catalog
-.agents/plugins/marketplace.json Codex catalog
-.cursor-plugin/marketplace.json  Cursor catalog
-atoi.config.ts                   the one hand-edited source
-tooling/                         generate, smoke, install proof, the vendored MCP reference
-docs/proofs/install/             per-client install proofs with receipts
-docs/proofs/door/                OAuth discovery proofs for the remote door
+plugins/atoi/                     the plugin, in the Agent Plugins 1.0.0 format
+  plugin.json                     name, version and listing text
+  mcp.json                        the MCP server
+  skills/                         what your agent reads
+  assets/                         the logo
+.claude-plugin/marketplace.json   Claude Code catalog
+.agents/plugins/marketplace.json  Codex catalog
+.cursor-plugin/marketplace.json   Cursor catalog
+server.json                       describes the MCP server in the registry's format; not published
+atoi.config.ts                    the one source for every manifest and catalog
+tooling/                          the generator, the checks, the proofs and their tests
+docs/proofs/                      receipts for installs and for the hosted address
 ```
 
-Every manifest and catalog is generated from `atoi.config.ts`; the skills are
-edited directly.
-
 ## Develop
+
+You need Node 22.18 or newer (in Node 23, at least 23.6), because the tools are
+TypeScript files that Node runs directly.
 
 ```sh
 corepack pnpm@10.28.2 install
@@ -150,19 +218,24 @@ pnpm generate
 pnpm verify
 ```
 
-`pnpm verify` fails when a generated file is stale, when a manifest leaves the
-Agent Plugins 1.0.0 schema, when a catalog stops resolving to `plugins/atoi`,
-when the skill names a tool Atoi does not ship, or when a shipped file carries
-a private path or a token.
+Edit `atoi.config.ts` or a file under `plugins/atoi/skills/`, never a generated
+file. `pnpm verify` fails when a generated file is out of date, a manifest breaks
+the package rules in `tooling/agent-plugins.ts`, the text names a tool, action,
+state or command that Atoi does not have, a shipped file changed without a new
+version, or a file holds a token or a private path. [AGENTS.md](AGENTS.md) has the
+rules and the release steps, and [CHANGELOG.md](CHANGELOG.md) says what changed.
 
-`pnpm proof:install --source creative-int/atoi-plugins --record` installs the
-published plugin from a fresh clone into Claude Code, Codex and Cursor, and
-writes what each client reports to [`docs/proofs/install`](docs/proofs/install/README.md).
+- `pnpm proof:install --source creative-int/atoi-plugins` installs the published
+  plugin into each client in a throwaway home and says what each one loaded. Add
+  `--record` to keep a receipt.
+- `pnpm proof:door` checks how a client finds the sign-in of the hosted address.
+  It uses no login.
 
-`pnpm proof:door --record` walks the OAuth discovery chain of
-`https://atoi.app/api/mcp` without a credential and writes the result to
-[`docs/proofs/door`](docs/proofs/door/README.md). `pnpm verify` refuses a remote
-entry in `plugins/atoi/mcp.json` until the newest receipt for its URL is proven.
+## Report a problem
+
+[Open an issue](https://github.com/creative-int/atoi-plugins/issues) for a fault in
+the plugin. For a security problem, read [SECURITY.md](SECURITY.md) and write to us
+privately.
 
 ## License
 

@@ -11,8 +11,8 @@
     {
       "name": "atoi",
       "source": "./plugins/atoi",
-      "description": "Work in Atoi from the agent you are already in: Projects, Workspaces, the Workspace Thread, governed Tasks with change sets and proof, search, Inbox decisions, and receipts for every action.",
-      "version": "0.3.0",
+      "description": "Work in Atoi from your coding agent: read and write in your Workspaces' Threads, run Tasks and review their changes and proof, search, and answer what waits in your Inbox.",
+      "version": "0.4.0",
       "author": {
         "name": "creative-int",
         "email": "support@creative-int.com"

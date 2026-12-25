@@ -1,13 +1,17 @@
-# Door proofs
+# Hosted connection proofs
 
-Each row is one run of `pnpm proof:door`: an unauthenticated walk of the discovery chain a hosted client (Claude.ai, ChatGPT, Claude Code, Codex, Cursor) follows to reach Atoi's MCP door over OAuth. It uses no credential. `tooling/smoke.ts` refuses a remote entry in `plugins/atoi/mcp.json` until the newest receipt for that URL is proven.
+A hosted client, such as Claude.ai or ChatGPT, would reach Atoi's tools at a web address, without the `atoi` program. Each row is one run of `pnpm proof:door` against that address. A run asks for what a client reads before anyone signs in, and checks each answer. It uses no credential.
 
-Receipt fields keep their existing shape. `tooling/scrub.ts` sanitizes every receipt field and the generated index before writing: service, host, OAuth access, refresh and authorization-code credentials; Authorization, Cookie and Set-Cookie values; and code, code_verifier, refresh_token and access_token fields in JSON, forms and callback URLs. Redacted values use `<redacted>`. Exchange bodies and check evidence are sanitized before truncation; checks still inspect the original in-memory response. Run the isolated synthetic regression suite with `node --test --test-concurrency=1 tooling/scrub.test.ts`.
+The newest run, on 2026-09-22, is proven. It covers discovery only: a real client signing in has not been shown here.
 
-| Run (UTC) | Resource | Status | Held | Load (1m, start → end) | Receipt |
-| --- | --- | --- | --- | --- | --- |
-| 2026-09-22 04:36 | `https://atoi.app/api/mcp` | proven | 19/19 | 20.05 → 20.37 | [json](2026-09-22T04-36-54-482Z.json) |
-| 2026-09-16 20:55 | `https://atoi.app/api/mcp` | failed | 0/19 | 71.06 → 71.06 | [json](2026-09-16T20-55-58-518Z.json) |
-| 2026-09-16 20:55 | `https://atoi.app/api/mcp` | failed | 0/19 | 63.87 → 63.87 | [json](2026-09-16T20-55-40-489Z.json) |
+A proven row does not move the plugin to this address. The plugin stays on the local bridge until the owner decides to switch, and `pnpm verify` then also asks for a proven receipt.
 
-The spec each claim cites is `~/.agents/artifacts/findings/atoi/atoi-mcp-oauth-front-spec-20260916.md` (rulings 2026-09-16: resource `https://atoi.app/api/mcp`, one `operator` scope).
+Each claim names the public document it rests on, or one of the dated decisions in [DECISIONS.md](DECISIONS.md). Receipts from before 2026-12-24 name a page that was not public. They stay as they were recorded, and DECISIONS.md states the decisions those claims rest on.
+
+Before a receipt is written, `tooling/scrub.ts` takes out credentials. The checks read the answer as it came.
+
+| Run (UTC) | Address | Status | Held | Receipt |
+| --- | --- | --- | --- | --- |
+| 2026-09-22 04:36 | `https://atoi.app/api/mcp` | proven | 19/19 | [json](2026-09-22T04-36-54-482Z.json) |
+| 2026-09-16 20:55 | `https://atoi.app/api/mcp` | failed | 0/19 | [json](2026-09-16T20-55-58-518Z.json) |
+| 2026-09-16 20:55 | `https://atoi.app/api/mcp` | failed | 0/19 | [json](2026-09-16T20-55-40-489Z.json) |

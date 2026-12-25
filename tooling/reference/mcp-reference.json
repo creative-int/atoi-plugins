@@ -1,14 +1,17 @@
 {
-  "generatedFrom": [
-    "packages/backend/convex/mcp.ts",
-    "packages/contracts/atoi-app-control.ts"
-  ],
   "tools": [
     {
       "arguments": [
         {
           "description": "Choose the Project operation to run. Allowed values: list, get, create, update, archive, restore.",
-          "enum": ["list", "get", "create", "update", "archive", "restore"],
+          "enum": [
+            "list",
+            "get",
+            "create",
+            "update",
+            "archive",
+            "restore"
+          ],
           "name": "action",
           "required": true,
           "type": "string"
@@ -45,7 +48,10 @@
         },
         {
           "description": "Choose whether the Project is for chat or code work. Allowed values: chat, code.",
-          "enum": ["chat", "code"],
+          "enum": [
+            "chat",
+            "code"
+          ],
           "name": "kind",
           "required": false,
           "type": "string"
@@ -76,7 +82,10 @@
         },
         {
           "description": "Choose the default safety profile for new Tasks. Allowed values: safe, workspace-write.",
-          "enum": ["safe", "workspace-write"],
+          "enum": [
+            "safe",
+            "workspace-write"
+          ],
           "name": "default_task_profile",
           "required": false,
           "type": "string"
@@ -244,14 +253,24 @@
         },
         {
           "description": "Report the source synchronization state. Allowed values: unknown, in-sync, ahead, behind, diverged.",
-          "enum": ["unknown", "in-sync", "ahead", "behind", "diverged"],
+          "enum": [
+            "unknown",
+            "in-sync",
+            "ahead",
+            "behind",
+            "diverged"
+          ],
           "name": "sync_state",
           "required": false,
           "type": "string"
         },
         {
           "description": "Report whether a preview is ready. Allowed values: unknown, ready, unavailable.",
-          "enum": ["unknown", "ready", "unavailable"],
+          "enum": [
+            "unknown",
+            "ready",
+            "unavailable"
+          ],
           "name": "preview_status",
           "required": false,
           "type": "string"
@@ -264,7 +283,11 @@
         },
         {
           "description": "Identify the surface that supplied the source status. Allowed values: connected-host, cloud, operator.",
-          "enum": ["connected-host", "cloud", "operator"],
+          "enum": [
+            "connected-host",
+            "cloud",
+            "operator"
+          ],
           "name": "supplied_by",
           "required": false,
           "type": "string"
@@ -361,7 +384,10 @@
         },
         {
           "description": "Choose how much workspace access the Task receives. Allowed values: safe, workspace-write.",
-          "enum": ["safe", "workspace-write"],
+          "enum": [
+            "safe",
+            "workspace-write"
+          ],
           "name": "safety_profile",
           "required": false,
           "type": "string"
@@ -445,7 +471,7 @@
     {
       "arguments": [
         {
-          "description": "Choose the Thread operation to run. Allowed values: list, get, resolve, send, reply, steer, attach, retry, stop, react, approve, deny, launch, pin, unpin, timings.",
+          "description": "Choose the Thread operation to run. Allowed values: list, get, resolve, send, reply, steer, attach, retry, react, approve, deny, launch, pin, unpin, timings.",
           "enum": [
             "list",
             "get",
@@ -455,7 +481,6 @@
             "steer",
             "attach",
             "retry",
-            "stop",
             "react",
             "approve",
             "deny",
@@ -549,7 +574,11 @@
         },
         {
           "description": "Choose whether the reaction is added, removed, or toggled. Allowed values: add, remove, toggle.",
-          "enum": ["add", "remove", "toggle"],
+          "enum": [
+            "add",
+            "remove",
+            "toggle"
+          ],
           "name": "reaction",
           "required": false,
           "type": "string"
@@ -580,14 +609,21 @@
         },
         {
           "description": "Choose the safety profile the Task runs under. Allowed values: safe, workspace-write.",
-          "enum": ["safe", "workspace-write"],
+          "enum": [
+            "safe",
+            "workspace-write"
+          ],
           "name": "safety_profile",
           "required": false,
           "type": "string"
         },
         {
           "description": "Choose where the Task runs. Allowed values: none, cloud, host.",
-          "enum": ["none", "cloud", "host"],
+          "enum": [
+            "none",
+            "cloud",
+            "host"
+          ],
           "name": "place",
           "required": false,
           "type": "string"
@@ -748,11 +784,11 @@
       },
       "name": "atoi_threads",
       "notes": [
-        "When action is get, send, reply, steer, attach, retry, stop, react, approve, deny, launch, pin, or unpin, provide at least one of thread_id or workspace_id.",
+        "When action is get, send, reply, steer, attach, retry, react, approve, deny, launch, pin, or unpin, provide at least one of thread_id or workspace_id.",
         "When action is send, reply, or steer, provide at least one of delivery_id or idempotency_key."
       ],
       "result": "Returns Thread state, messages, and send or mutation receipts as JSON text content.",
-      "summary": "Drive a workspace Thread the way the app does: resolve a workspace to its one Thread, list, inspect pending decisions, send, reply, steer, attach a file to the turn that carries it, retry, stop, react, approve or deny, launch a Task, pin, unpin, or read where the wait after each send went, through the authenticated operator surface."
+      "summary": "Drive a workspace Thread the way the app does: resolve a workspace to its one Thread, list, inspect pending decisions, send, reply, steer a running reply, attach a file to the turn that carries it, retry, react, approve or deny, launch a Task, pin, unpin, or read where the wait after each send went, through the authenticated operator surface."
     },
     {
       "arguments": [
@@ -829,7 +865,12 @@
         },
         {
           "description": "Limit list results to one Inbox status. Allowed values: unread, read, snoozed, resolved.",
-          "enum": ["unread", "read", "snoozed", "resolved"],
+          "enum": [
+            "unread",
+            "read",
+            "snoozed",
+            "resolved"
+          ],
           "name": "status",
           "required": false,
           "type": "string"
@@ -880,7 +921,12 @@
       "arguments": [
         {
           "description": "Choose the Ideas operation to run. Allowed values: list, refresh, answer, dismiss.",
-          "enum": ["list", "refresh", "answer", "dismiss"],
+          "enum": [
+            "list",
+            "refresh",
+            "answer",
+            "dismiss"
+          ],
           "name": "action",
           "required": true,
           "type": "string"
@@ -898,8 +944,13 @@
           "type": "string"
         },
         {
-          "description": "The connection suggestion to dismiss. Allowed values: github, slack, linear, google-workspace.",
-          "enum": ["github", "slack", "linear", "google-workspace"],
+          "description": "The connection idea to dismiss. Allowed values: github, slack, linear, google-workspace.",
+          "enum": [
+            "github",
+            "slack",
+            "linear",
+            "google-workspace"
+          ],
           "name": "connection_id",
           "required": false,
           "type": "string"
@@ -930,13 +981,15 @@
       },
       "name": "atoi_ideas",
       "result": "Returns the Ideas sections, tiles, and current ask, or a refresh, answer, or dismiss receipt as JSON text content.",
-      "summary": "Read the Ideas the agent wrote for this account, refresh them, answer the current ask, or dismiss a connection suggestion."
+      "summary": "Read the Ideas the agent wrote for this account, refresh them, answer the current ask, or dismiss a connection idea."
     },
     {
       "arguments": [
         {
           "description": "Read the usage summary. Allowed values: get.",
-          "enum": ["get"],
+          "enum": [
+            "get"
+          ],
           "name": "action",
           "required": true,
           "type": "string"
@@ -1000,7 +1053,11 @@
       "arguments": [
         {
           "description": "Choose the plan operation: list the plans, retire one, or bring one back. Allowed values: list, archive, restore.",
-          "enum": ["list", "archive", "restore"],
+          "enum": [
+            "list",
+            "archive",
+            "restore"
+          ],
           "name": "action",
           "required": true,
           "type": "string"
@@ -1155,7 +1212,13 @@
           "fields": [
             {
               "description": "Choose the schedule type. A once schedule runs one time and then the Automation retires. Allowed values: manual, daily, interval, monthly, once.",
-              "enum": ["manual", "daily", "interval", "monthly", "once"],
+              "enum": [
+                "manual",
+                "daily",
+                "interval",
+                "monthly",
+                "once"
+              ],
               "name": "type",
               "required": true,
               "type": "string"
@@ -1236,39 +1299,49 @@
         }
       },
       "name": "atoi_automations",
-      "result": "Returns Automation records, run receipts, or mutation readback as JSON text content.",
+      "result": "Returns Automation records, receipts of what they ran, or mutation readback as JSON text content.",
       "summary": "List, inspect, create, update, toggle, trigger, or remove Atoi Automations with schedule and receipt readback."
     },
     {
       "arguments": [
         {
-          "description": "Choose the Channel operation to run. Allowed values: list, get, authorize, revoke, test.",
-          "enum": ["list", "get", "authorize", "revoke", "test"],
+          "description": "Choose the messaging-link operation to run. Allowed values: list, get, authorize, revoke, test.",
+          "enum": [
+            "list",
+            "get",
+            "authorize",
+            "revoke",
+            "test"
+          ],
           "name": "action",
           "required": true,
           "type": "string"
         },
         {
-          "description": "Select the Channel by id.",
+          "description": "Select the messaging link by id.",
           "name": "channel_id",
           "required": false,
           "type": "string"
         },
         {
-          "description": "Select the connected Channel link by id. Required when action is test.",
+          "description": "Select the connected messaging link by id. Required when action is test.",
           "name": "link_id",
           "required": false,
           "type": "string"
         },
         {
-          "description": "Choose the Channel provider to connect. Allowed values: telegram, slack, push. Required when action is authorize.",
-          "enum": ["telegram", "slack", "push"],
+          "description": "Choose the messaging provider to connect. Allowed values: telegram, slack, push. Required when action is authorize.",
+          "enum": [
+            "telegram",
+            "slack",
+            "push"
+          ],
           "name": "channel_kind",
           "required": false,
           "type": "string"
         },
         {
-          "description": "Confirm the consequential Channel action. Required when action is revoke.",
+          "description": "Confirm the consequential messaging-link action. Required when action is revoke.",
           "name": "confirmation",
           "required": false,
           "type": "boolean"
@@ -1301,14 +1374,20 @@
       "notes": [
         "When action is get or revoke, provide at least one of channel_id or link_id."
       ],
-      "result": "Returns Channel state, authorization data, delivery receipts, or revocation readback as JSON text content.",
-      "summary": "List and inspect user-owned Atoi Channels, open browser-native connection flows, revoke links, or send a receipt-backed test."
+      "result": "Returns link state, authorization data, delivery receipts, or revocation readback as JSON text content.",
+      "summary": "List and inspect your messaging links (Telegram, Slack, push), open browser-native connection flows, revoke links, or send a receipt-backed test."
     },
     {
       "arguments": [
         {
           "description": "Choose the Skill operation to run. Allowed values: list, get, enable, disable, remove.",
-          "enum": ["list", "get", "enable", "disable", "remove"],
+          "enum": [
+            "list",
+            "get",
+            "enable",
+            "disable",
+            "remove"
+          ],
           "name": "action",
           "required": true,
           "type": "string"
@@ -1356,7 +1435,14 @@
       "arguments": [
         {
           "description": "Choose the plugin operation to run. Allowed values: list, get, install, enable, disable, remove.",
-          "enum": ["list", "get", "install", "enable", "disable", "remove"],
+          "enum": [
+            "list",
+            "get",
+            "install",
+            "enable",
+            "disable",
+            "remove"
+          ],
           "name": "action",
           "required": true,
           "type": "string"
@@ -1403,7 +1489,13 @@
       "arguments": [
         {
           "description": "Choose the settings operation to run. Allowed values: get, set, unset, authorize, disconnect.",
-          "enum": ["get", "set", "unset", "authorize", "disconnect"],
+          "enum": [
+            "get",
+            "set",
+            "unset",
+            "authorize",
+            "disconnect"
+          ],
           "name": "action",
           "required": true,
           "type": "string"
@@ -1421,8 +1513,16 @@
           "type": "unknown"
         },
         {
-          "description": "Limit settings to one client surface. Allowed values: web, ios, macos, tui, cli, all.",
-          "enum": ["web", "ios", "macos", "tui", "cli", "all"],
+          "description": "Limit settings to one client surface. Allowed values: web, ios, macos, android, tui, cli, all.",
+          "enum": [
+            "web",
+            "ios",
+            "macos",
+            "android",
+            "tui",
+            "cli",
+            "all"
+          ],
           "name": "client",
           "required": false,
           "type": "string"
@@ -1480,7 +1580,9 @@
       "arguments": [
         {
           "description": "Choose the readiness check to run. Allowed values: status.",
-          "enum": ["status"],
+          "enum": [
+            "status"
+          ],
           "name": "action",
           "required": true,
           "type": "string"
@@ -1507,6 +1609,5 @@
       "result": "Returns the canonical runtime readiness ledger and compact readiness receipt as JSON text content.",
       "summary": "Return the canonical Atoi runtime readiness ledger and compact receipt without promoting unobserved checks to ready."
     }
-  ],
-  "verifiedAt": "2026-08-29"
+  ]
 }
