@@ -1,5 +1,5 @@
-import { execFile, spawnSync } from "node:child_process";
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,6 +19,11 @@ export type Copy = {
   remove(path: string): void;
   /** Takes back every change, which is faster than another copy. Empty folders stay. */
   reset(): void;
+  /**
+   * Makes the copy a git repository with the HEAD and the origin/main of this one, which the release check compares.
+   * Without an origin/main here the copy gets none, and the check says so.
+   */
+  linkHistory(): void;
   /** Runs one of the copy's own tools and returns what it said. */
   run(...args: string[]): { code: number; output: string };
   /** The same without waiting, so that tests can run side by side. */
@@ -75,6 +80,19 @@ export function withCopy<T>(use: (copy: Copy) => T): T {
         rmSync(join(root, path), { recursive: true, force: true });
         put(path, original);
       }
+    },
+    linkHistory() {
+      const asked = ["--show-toplevel", "--git-path", "objects", "HEAD^{commit}", "origin/main^{commit}"];
+      const found = spawnSync("git", ["rev-parse", "--path-format=absolute", ...asked], { cwd: repoRoot, encoding: "utf8" });
+      const [top, objects, head, main] = found.stdout.split("\n");
+      if (found.status !== 0 || realpathSync(top) !== realpathSync(repoRoot)) return;
+      const git = (...args: string[]) => execFileSync("git", args, { cwd: root });
+      git("init", "--quiet");
+      // The copy reads the commits where they are.
+      writeFileSync(join(root, ".git/objects/info/alternates"), `${objects}\n`);
+      git("update-ref", "refs/remotes/origin/main", main);
+      git("update-ref", "--no-deref", "HEAD", head);
+      git("read-tree", "HEAD");
     },
     run(...args) {
       const result = spawnSync(process.execPath, args, { cwd: root, encoding: "utf8" });

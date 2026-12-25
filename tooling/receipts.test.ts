@@ -82,6 +82,7 @@ const plants: Array<[title: string, plant: (copy: Copy) => void, message: RegExp
 for (const [title, plant, message] of plants) {
   test(`verify refuses a receipt folder with ${title}`, () => {
     withCopy((copy) => {
+      copy.linkHistory();
       plant(copy);
       const smoke = copy.run("tooling/smoke.ts");
       assert.notEqual(smoke.code, 0, `nothing noticed ${title}`);
@@ -180,6 +181,7 @@ test("verify prints whether the newest receipt covers the package, and does not 
       copy.remove(`${installFolder}/${file}`);
     }
     indexAgain(copy);
+    copy.linkHistory();
     const smoke = copy.run("tooling/smoke.ts");
     assert.equal(smoke.code, 0, smoke.output);
     assert.match(smoke.output, new RegExp(`Version ${atoiConfig.plugin.version.replaceAll(".", "\\.")} is not covered`));

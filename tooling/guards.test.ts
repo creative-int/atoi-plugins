@@ -55,12 +55,14 @@ const change = (path: string, edit: (json: any) => void) => (copy: Copy) => {
 describe("the whole of verify", { concurrency: availableParallelism() }, () => {
   /** Runs what a contributor runs: generate, then the checks. */
   const verify = async (copy: Copy) => {
+    copy.linkHistory();
     const generated = await copy.start("tooling/generate.ts");
     return generated.code === 0 ? copy.start("tooling/smoke.ts") : generated;
   };
 
   test("the unchanged tree passes", () =>
     withCopy(async (copy) => {
+      copy.linkHistory();
       assert.deepEqual(await copy.start("tooling/generate.ts", "--check"), { code: 0, output: "generated files are current.\n" });
       const smoke = await copy.start("tooling/smoke.ts");
       assert.equal(smoke.code, 0, smoke.output);

@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 import { atoiConfig } from "../atoi.config.ts";
 import { checkRelease, compareVersions } from "./checks/release.ts";
-import { withCopy, type Copy } from "./plant.ts";
+import { repoRoot, withCopy, type Copy } from "./plant.ts";
 
 const { version } = atoiConfig.plugin;
 const SKILL = "plugins/atoi/skills/atoi/SKILL.md";
@@ -79,6 +79,13 @@ test("without main the check says so, and in CI it fails", () => {
     git(copy, "init", "--quiet", "--initial-branch=main");
     commit(copy);
     assert.throws(() => checkRelease(copy.root, true), /cannot be compared with main/);
+  });
+});
+
+test("a copy with the history is compared with main as the repository itself is", () => {
+  withCopy((copy) => {
+    copy.linkHistory();
+    assert.equal(checkRelease(copy.root), checkRelease(repoRoot));
   });
 });
 
