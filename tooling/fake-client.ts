@@ -1,6 +1,8 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { createInterface } from "node:readline";
+import { setTimeout } from "node:timers/promises";
 
 /**
  * Plays `claude`, `codex` or `cursor-agent` for the tests of the install proof. It knows the commands the proof uses
@@ -25,6 +27,9 @@ export type FakeSettings = {
     | "does not ask for the tools"
     | "leaves during the handshake"
     | "leaves before the bridge is up"
+    | "leaves before notifications/initialized"
+    | "leaves while initialize is open"
+    | "leaves while tools/list is open"
     | "is not signed in"
     | "leaks";
   /** What `leaks` prints. */
@@ -93,24 +98,58 @@ function patient() {
   return Number(wait ?? 1000) >= 30_000;
 }
 
-/** Starts the plugin's server and talks to it as far as the list of its tools. */
-function startBridge(folder: string): "connected" | "disconnected" | "absent" {
+/**
+ * How long a client waits for an answer. The first one also waits for the bridge to start, which takes a while on a busy
+ * machine. After that, 5 seconds is the shortest measured: that of `claude mcp list` for a list of tools.
+ */
+function patienceFor(method: string) {
+  if (settings.fault === `leaves while ${method} is open`) return 1_000;
+  return method === "server/discover" ? 60_000 : 5_000;
+}
+
+/** Starts the plugin's server and talks to it as far as the list of its tools, and waits for each answer as a real client does. */
+async function startBridge(folder: string): Promise<"connected" | "disconnected" | "absent"> {
   const [server] = Object.values(servers(folder));
   if (!server?.command) return "absent";
   if (settings.fault === "does not start the bridge") return "disconnected";
-  const all = [
-    { id: 0, method: "server/discover", params: {} },
-    { id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: client, version: "1" } } },
-    { method: "notifications/initialized" },
-    ...(settings.fault === "does not ask for the tools" ? [] : [{ id: 2, method: "tools/list" }]),
-  ];
-  const messages = settings.fault === "leaves during the handshake" || !patient() ? all.slice(0, 1) : all;
-  const input = messages.map((message) => `${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`).join("");
   // An option that Node does not know ends the stand-in before its first line, as a client does that is gone by then.
   const env = settings.fault === "leaves before the bridge is up" ? { ...process.env, NODE_OPTIONS: "--no-such-option" } : process.env;
-  const answer = spawnSync(server.command, server.args ?? [], { input, encoding: "utf8", env });
-  const answers = (answer.stdout ?? "").split("\n").filter(Boolean).map((line) => JSON.parse(line));
-  return answers.some(({ id, result }) => id === 2 && result?.tools) ? "connected" : "disconnected";
+  // Codex starts a server in a process group of its own, and a signal that it sends reaches the whole group.
+  const bridge = spawn(server.command, server.args ?? [], { env, stdio: ["pipe", "pipe", "inherit"], detached: client === "codex" });
+  bridge.stdin.on("error", () => {});
+  const closed = new Promise<undefined>((resolve) => bridge.on("close", () => resolve(undefined)));
+  const waiting = new Map<number, (message: any) => void>();
+  createInterface({ input: bridge.stdout }).on("line", (line) => {
+    const message = JSON.parse(line);
+    waiting.get(message.id)?.(message);
+  });
+  const send = (message: object) => bridge.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+  const ask = (id: number, method: string, params?: object): Promise<any> => {
+    const answer = new Promise((resolve) => waiting.set(id, resolve));
+    send({ id, method, params });
+    return Promise.race([answer, closed, setTimeout(patienceFor(method), undefined, { ref: false })]);
+  };
+  const talk = async () => {
+    await ask(0, "server/discover", {});
+    if (settings.fault === "leaves during the handshake" || !patient()) return false;
+    const welcome = await ask(1, "initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: client, version: "1" } });
+    if (!welcome?.result?.protocolVersion || settings.fault === "leaves before notifications/initialized") return false;
+    send({ method: "notifications/initialized" });
+    if (settings.fault === "does not ask for the tools") return false;
+    return Array.isArray((await ask(2, "tools/list"))?.result?.tools);
+  };
+  const connected = await talk();
+  // Claude Code leaves with a signal. Codex closes its side first, and then sends one to the group of a server that is still there.
+  if (client !== "codex") bridge.kill("SIGINT");
+  else {
+    if (!settings.fault?.startsWith("leaves while")) {
+      bridge.stdin.end();
+      await Promise.race([closed, setTimeout(2_000, undefined, { ref: false })]);
+    }
+    if (bridge.exitCode === null && bridge.signalCode === null) process.kill(-bridge.pid!, "SIGTERM");
+  }
+  await closed;
+  return connected ? "connected" : "disconnected";
 }
 
 const skillsIn = (folder: string) => (existsSync(folder) ? readdirSync(folder) : []);
@@ -137,7 +176,7 @@ if (client === "claude") {
     const configFile = join(home, ".claude.json");
     const trusted = existsSync(configFile) && readJson(configFile).projects?.[process.cwd()]?.hasTrustDialogAccepted === true;
     const said = { connected: "✔ Connected", disconnected: "✘ disconnected" };
-    const state = trusted ? startBridge(folder()) : "untrusted";
+    const state = trusted ? await startBridge(folder()) : "untrusted";
     if (state !== "absent") {
       print(`plugin:atoi:atoi: atoi mcp serve - ${state === "untrusted" ? "- Not checked (folder not trusted; run `claude` here)" : said[state]}`);
     }
@@ -160,7 +199,7 @@ if (client === "codex") {
       })),
     );
   } else if (called("debug", "prompt-input")) {
-    startBridge(folder());
+    await startBridge(folder());
     const own = [join(home, ".agents/skills"), join(repositoryRoot(process.cwd()), ".agents/skills")];
     const skills = [
       ...own.flatMap((folder) => skillsIn(folder).map((name) => ({ name, folder }))),
@@ -180,7 +219,7 @@ if (client === "cursor-agent") {
   else if (called("status")) print(settings.fault === "is not signed in" ? "Not logged in" : "✓ Logged in as someone@private.example");
   else if (called("-p")) {
     const folder = args[args.indexOf("--plugin-dir") + 1];
-    const state = startBridge(folder);
+    const state = await startBridge(folder);
     mkdirSync(join(home, "cursor-agent-logs-1"), { recursive: true });
     appendFileSync(join(home, "cursor-agent-logs-1/session-1.log"), `plugin-atoi-atoi ${state}\n`);
     const [, skill] = args.at(-1)!.match(/^\/(\S+) /) ?? [];

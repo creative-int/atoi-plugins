@@ -9,7 +9,9 @@ Each row is one run of `pnpm proof:install`. A run clones the repository, instal
 
 The numbers are the claims that held, out of those that were observed. Claims that were not observed are counted beside them.
 
-The run of 2026-12-27 09:35 says failed for Codex because the client gave up before the program had started, on a busy computer.
+The run of 2026-12-27 09:35 says failed for Codex: the client left during the handshake, before it asked for the tools.
+
+From the run of 2026-12-27 10:08 on, Codex was told to wait up to 60 seconds for the bridge. That is longer than it waits by itself, so proven does not say that the bridge is fast enough for Codex without that setting.
 
 Receipts from 2026-12-24 on also show three things: the client holds the same files as the recorded commit, it ran in a home folder of its own, and it started `atoi mcp serve`. Unless the row says that the run was signed in, a stand-in for `atoi` answered the client. Older receipts compared the version, not the files.
 
