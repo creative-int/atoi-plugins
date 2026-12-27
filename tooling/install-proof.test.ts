@@ -170,6 +170,29 @@ describe("install proof", { concurrency: availableParallelism() }, () => {
     });
   }
 
+  for (const fault of ["leaves during the handshake", "leaves before the bridge is up"] as const) {
+    it(`does not observe a client that ${fault}: that is no failure and no pass`, async () => {
+      const own = copySource();
+      const run = await prove(["--source", own, "--record"], { tool: own, machine: { claude: "works", codex: fault } });
+      assert.equal(run.code, 2, run.output);
+      const { status, assertions } = resultOf(run, "codex");
+      assert.equal(status, "inconclusive");
+      assert.deepEqual(contradicted(run, "codex"), []);
+      const [missed, ...others] = assertions.filter((entry: any) => !entry.held);
+      assert.deepEqual([missed.claim, missed.observed, others], ["Codex asks the bridge for its tools", false, []]);
+      assert.match(missed.evidence, /^not observed: the client left before the end of the handshake; the stand-in for atoi was run as `atoi mcp serve`/);
+      const held = assertions.length - 1;
+      assert.match(run.output, new RegExp(`^codex .*: inconclusive, ${held} of ${held} observed claims held, 1 not observed$`, "m"));
+      assert.match(readFileSync(join(own, "docs/proofs/install/README.md"), "utf8"), new RegExp(`\\| inconclusive ${held}/${held}, 1 not observed, 0\\.180\\.0 \\|`));
+      assert.deepEqual(checkReceipts(own), []);
+    });
+  }
+
+  it("tells Codex to wait for the bridge, and writes down for how long", async () => {
+    const run = await prove(["--clients", "codex", "--source", source], { machine: working });
+    assert.match(resultOf(run, "codex").notes.join(), /wait up to 60 seconds for the bridge, with `mcp_optional_startup_grace_ms = 60000`/);
+  });
+
   it("proves the hosted address when the plugin has moved to it, and fails a package that still holds the bridge", async () => {
     const hosted = copySource();
     const config = join(hosted, "atoi.config.ts");
@@ -447,32 +470,49 @@ describe("install proof", { concurrency: availableParallelism() }, () => {
   const tools: string[] = JSON.parse(readFileSync(join(source, "tooling/reference/mcp-reference.json"), "utf8")).tools.map(
     (tool: { name: string }) => tool.name,
   );
-  /** An installed `atoi` that is signed in for one home, and offers these tools. */
-  const signedIn = (home: string, names: string[]) => `case "$*" in
+  /** An installed `atoi` that is signed in for one home, and the way it serves its tools. */
+  const signedIn = (home: string, serve: string) => `case "$*" in
     --version) echo 0.4.2 ;;
     "account status --json") echo '{"data":{"connected":true,"summary":"someone in a private workspace"}}' ;;
-    "mcp serve") test "$HOME" = "${home}" && while read -r line; do case "$line" in
-      *'"initialize"'*) echo '{"jsonrpc":"2.0","id":1,"result":{}}' ;;
-      *'"tools/list"'*) echo '{"jsonrpc":"2.0","id":2,"result":{"tools":[${names.map((name) => `{"name":"${name}"}`).join(",")}]}}' ;;
-    esac; done ;;
+    "mcp serve") test "$HOME" = "${home}" && ${serve} ;;
   esac`;
-  for (const [title, names, code] of [
-    ["claims the tools of a signed-in operator apart from the start of the bridge", tools, 0],
-    ["fails the signed-in claim when the tools are not the ones the package describes", tools.slice(1), 1],
-  ] as const) {
+  const answering = (list: string) => `while read -r line; do case "$line" in
+      *'"initialize"'*) echo '{"jsonrpc":"2.0","id":1,"result":{}}' ;;
+      *'"tools/list"'*) ${list} ;;
+    esac; done`;
+  const offering = (names: string[]) =>
+    answering(`echo '{"jsonrpc":"2.0","id":2,"result":{"tools":[${names.map((name) => `{"name":"${name}"}`).join(",")}]}}'`);
+  const [first, ...others] = tools;
+  const operators: Array<[title: string, serve: string, status: string, evidence: RegExp]> = [
+    ["proves the tools of a signed-in operator apart from the start of the bridge", offering(tools), "proven", /^15 tools$/],
+    ["fails a bridge that leaves out a tool", offering(others), "failed", /^14 tools, without atoi_projects$/],
+    ["fails a bridge that lists another tool", offering(["atoi_other", ...others]), "failed", /^15 tools, without atoi_projects, also atoi_other$/],
+    ["fails a bridge that lists no tools", offering([]), "failed", /^0 tools, without atoi_projects, /],
+    ["fails a bridge that refuses to list its tools", answering(`echo '{"jsonrpc":"2.0","id":2,"error":{"code":-32603}}'`), "failed", /^0 tools, /],
+    ["fails a bridge that breaks off", "exit 3", "failed", /^0 tools, /],
+    [
+      "does not observe the tools when the client leaves before they come back",
+      answering(":"),
+      "inconclusive",
+      /^not observed: the client left before a list of tools came back; the stand-in for atoi was run as `atoi mcp serve` and asked for .*tools\/list$/,
+    ],
+  ];
+  for (const [title, serve, status, evidence] of operators) {
     it(title, async () => {
+      assert.equal(first, "atoi_projects");
       const host = mkdtempSync(join(base, "operator-"));
-      const programs = { atoi: signedIn(host, [...names]) };
+      const programs = { atoi: signedIn(host, serve) };
       const run = await prove([...both, "--source", source], { machine: working, programs, env: { HOME: host } });
-      assert.equal(run.code, code, run.output);
+      assert.equal(run.code, { proven: 0, failed: 1, inconclusive: 2 }[status], run.output);
       assert.deepEqual([run.receipt.atoi, run.receipt.operator], [{ version: "0.4.2" }, { connected: true }]);
       assert.doesNotMatch(run.text!, /private workspace/);
       for (const client of ["claude-code", "codex"]) {
         const claims = resultOf(run, client).assertions;
         assert.equal(claims.find((entry: any) => /starts `atoi mcp serve`/.test(entry.claim)).held, true);
         const claim = claims.find((entry: any) => /^signed in to Atoi, /.test(entry.claim));
-        assert.equal(claim.held, code === 0);
-        assert.match(claim.evidence, code === 0 ? /^15 tools/ : /^14 tools.*atoi_projects/);
+        assert.deepEqual([claim.held, claim.observed], [status === "proven", status !== "inconclusive"]);
+        assert.match(claim.evidence, evidence);
+        assert.equal(resultOf(run, client).status, status);
       }
     });
   }

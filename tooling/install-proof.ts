@@ -21,7 +21,7 @@ import { parseArgs } from "node:util";
 import { atoiConfig } from "../atoi.config.ts";
 import type { StandInEntry, StandInSettings } from "./atoi-stand-in.ts";
 import { firstDifference, packageDigest, readFiles, type Files } from "./package-files.ts";
-import { count, record, settle, toolVersion, type Claim, type ClientResult, type InstallReceipt } from "./receipts.ts";
+import { record, settle, tally, toolVersion, type Claim, type ClientResult, type InstallReceipt } from "./receipts.ts";
 import { scrubCredentials, serializeProof } from "./scrub.ts";
 
 type Step = { argv: string[]; exit: number | null; output: string };
@@ -57,6 +57,8 @@ const BRIDGE = ["mcp", "serve"];
 /** The address that the plugin names instead of the bridge, once `atoi.config.ts` says so. */
 const HOSTED = atoiConfig.mcp.transport === "hosted" ? atoiConfig.door.resource : null;
 const DEFAULT_TIMEOUT_MS = 180_000;
+/** Codex goes on without a server that is not up after about a second. A busy machine needs longer to start one. */
+const CODEX_WAIT_MS = 60_000;
 
 /** The variables a client gets besides PATH and HOME. The second row lets it reach GitHub from behind a proxy. */
 const passedOn = [
@@ -110,14 +112,15 @@ function runProgram(command: string, args: string[], options: { env?: NodeJS.Pro
 
 /** Puts a recording stand-in for `atoi` into a folder, to go first on a client's PATH. */
 function putStandIn(folder: string, atoi: InstalledAtoi | null) {
-  const log = join(folder, "atoi.log");
-  const settings = join(folder, "atoi.json");
+  const [runs, log, settings] = ["atoi.runs", "atoi.log", "atoi.json"].map((name) => join(folder, name));
   const installed = atoi?.connected ? { command: atoi.path, home: homedir() } : null;
   writeFileSync(settings, JSON.stringify({ log, installed } satisfies StandInSettings));
-  const script = [process.execPath, join(repoRoot, "tooling/atoi-stand-in.ts"), settings].map((path) => `'${path.replaceAll("'", "'\\''")}'`);
-  writeFileSync(join(folder, "atoi"), `#!/bin/sh\nexec ${script.join(" ")} "$@"\n`);
+  const quoted = (path: string) => `'${path.replaceAll("'", "'\\''")}'`;
+  const script = [process.execPath, join(repoRoot, "tooling/atoi-stand-in.ts"), settings].map(quoted);
+  // The shell writes down the start, because an impatient client can be gone before Node is up.
+  writeFileSync(join(folder, "atoi"), `#!/bin/sh\nprintf '%s\\n' "$*" >> ${quoted(runs)}\nexec ${script.join(" ")} "$@"\n`);
   chmodSync(join(folder, "atoi"), 0o755);
-  return log;
+  return { runs, log };
 }
 
 const homeOf = (name: ClientName, runFolder: string) => join(runFolder, name, "home");
@@ -129,7 +132,8 @@ export function startClient(name: ClientName, runFolder: string, redact = scrubC
   for (const folder of [home, bin, workspace]) mkdirSync(folder, { recursive: true });
   // A client looks for skills up to the root of the repository it works in. This makes the empty workspace that root.
   runProgram("git", ["init", "--quiet", workspace]);
-  const log = putStandIn(bin, atoi);
+  const written = putStandIn(bin, atoi);
+  const linesOf = (file: string) => (existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : []);
   const names = name === "cursor" ? [...passedOn, "CURSOR_API_KEY"] : passedOn;
   const env = {
     ...Object.fromEntries(names.filter((variable) => process.env[variable]).map((variable) => [variable, process.env[variable]])),
@@ -160,8 +164,8 @@ export function startClient(name: ClientName, runFolder: string, redact = scrubC
         evidence: redact(seen.finished ? evidence : `not observed: ${seen.reason}`).slice(0, 600),
       });
     },
-    /** What the stand-in for `atoi` wrote down so far. */
-    bridge: (): StandInEntry[] => (existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : []),
+    /** What the stand-in for `atoi` wrote down so far: the arguments of each start, and what came after. */
+    bridge: () => ({ runs: linesOf(written.runs), entries: linesOf(written.log).map((line): StandInEntry => JSON.parse(line)) }),
   };
 }
 type Client = ReturnType<typeof startClient>;
@@ -222,24 +226,39 @@ function claimBridge(client: Client, pkg: Package, label: string, step: Outcome,
     client.result.notes.push(`the plugin names ${HOSTED}, and nobody signed in there${said && `. ${label} says: ${said}`}`);
     return;
   }
-  const entries = client.bridge();
-  const runs = entries.flatMap(({ run }) => (run ? [run] : []));
+  const { runs, entries } = client.bridge();
   const asked = [...new Set(entries.flatMap(({ asked }) => asked ?? []))];
-  const started = runs.some((args) => args.join(" ") === BRIDGE.join(" "));
-  const how = runs.length > 0 ? `run as ${code(["atoi", ...(started ? BRIDGE : runs[0])])}` : "not run";
-  const evidence = `the stand-in for atoi was ${how}${asked.length > 0 ? ` and asked for ${asked.join(", ")}` : ""}`;
-  const seen = started ? { finished: true } : step;
+  const broke = entries.find((entry) => entry.broke)?.broke;
+  const started = runs.includes(BRIDGE.join(" "));
+  const how = runs.length > 0 ? `run as ${code(["atoi", ...(started ? BRIDGE : [runs[0]])])}` : "not run";
+  const evidence = [
+    `the stand-in for atoi was ${how}`,
+    asked.length > 0 && ` and asked for ${asked.join(", ")}`,
+    broke && `. The installed atoi broke off with exit code ${broke}`,
+  ]
+    .filter(Boolean)
+    .join("");
+  const seen: Seen = started ? { finished: true } : step;
+  /** A client that left too early to see this says nothing against the plugin. A bridge that broke off does. */
+  const cutOffBefore = (what: string, reached: boolean): Seen =>
+    started && !reached && !broke ? { finished: false, reason: `the client left before ${what}; ${evidence}` } : seen;
   client.claim(`${label} starts ${code(["atoi", ...BRIDGE])}`, seen, started, `${evidence}${said && `. ${label} says: ${said}`}`);
-  client.claim(`${label} asks the bridge for its tools`, seen, asked.includes("tools/list"), evidence);
+  client.claim(
+    `${label} asks the bridge for its tools`,
+    cutOffBefore("the end of the handshake", asked.includes("notifications/initialized") || asked.includes("tools/list")),
+    asked.includes("tools/list"),
+    evidence,
+  );
   if (!client.atoi?.connected) return;
 
   const described: string[] = readJson(join(pkg.clone, "tooling/reference/mcp-reference.json")).tools.map((tool: { name: string }) => tool.name);
-  const listed = [...new Set(entries.flatMap(({ tools }) => tools ?? []))];
+  const lists = entries.flatMap(({ tools }) => (tools ? [tools] : []));
+  const listed = [...new Set(lists.flat())];
   const missing = described.filter((name) => !listed.includes(name));
   const extra = listed.filter((name) => !described.includes(name));
   client.claim(
     `signed in to Atoi, ${label} lists the ${described.length} tools the package describes`,
-    seen,
+    cutOffBefore("a list of tools came back", lists.length > 0),
     missing.length + extra.length === 0,
     [`${listed.length} tools`, missing.length > 0 && `without ${missing.join(", ")}`, extra.length > 0 && `also ${extra.join(", ")}`]
       .filter(Boolean)
@@ -292,6 +311,10 @@ function proveClaudeCode(client: Client, pkg: Package) {
 function proveCodex(client: Client, pkg: Package) {
   const label = "Codex";
   const codex = (...args: string[]) => client.step("codex", args);
+  const wait = `mcp_optional_startup_grace_ms = ${CODEX_WAIT_MS}`;
+  mkdirSync(join(client.home, ".codex"), { recursive: true });
+  writeFileSync(join(client.home, ".codex/config.toml"), `${wait}\n`);
+  client.result.notes.push(`Codex was told to wait up to ${CODEX_WAIT_MS / 1000} seconds for the bridge, with ${code([wait])} in its config.toml`);
 
   const add = codex("plugin", "marketplace", "add", pkg.marketplace, "--json");
   client.claim(`${label} adds the marketplace`, add, add.exit === 0, add.output);
@@ -583,8 +606,9 @@ function main(argv: string[]): number {
 
 /** Tells a person what came of one client: each claim that did not hold, and why. */
 function report({ client, clientVersion, status, assertions, notes }: Result) {
-  const { held, total } = count(assertions);
-  console.error(`${client}${clientVersion ? ` ${clientVersion}` : ""}: ${status}${total > 0 ? `, ${held} of ${total} claims held` : ""}`);
+  const { held, observed, unseen } = tally(assertions);
+  const total = unseen > 0 ? `${held} of ${observed} observed claims held, ${unseen} not observed` : `${held} of ${observed} claims held`;
+  console.error(`${client}${clientVersion ? ` ${clientVersion}` : ""}: ${status}${assertions.length > 0 ? `, ${total}` : ""}`);
   for (const { claim, evidence, observed } of assertions.filter((entry) => !entry.held)) {
     console.error(`  ${observed ? "contradicted" : "not observed"}: ${claim}\n    ${evidence.trim().replaceAll("\n", "\n    ")}`);
   }

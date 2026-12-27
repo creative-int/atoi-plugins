@@ -3,22 +3,20 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
 /**
- * Takes the place of `atoi` while a client is proven. It writes down how it was run and what it was asked. By itself
- * it answers just enough MCP for a client to connect. With an installed `atoi` it passes every message on instead, and
- * writes down which tools came back.
+ * Takes the place of `atoi` while a client is proven. It writes down what it was asked. By itself it answers just
+ * enough MCP for a client to connect. With an installed `atoi` it passes every message on instead, and writes down which
+ * tools came back, or that `atoi` broke off.
  *
  * node atoi-stand-in.ts <settings file> <arguments of atoi>
  */
 export type StandInSettings = { log: string; installed: { command: string; home: string } | null };
 /** One line of the log. */
-export type StandInEntry = { run?: string[]; asked?: string; tools?: string[] };
+export type StandInEntry = { asked?: string; tools?: string[]; broke?: number };
 
 const [settingsFile, ...args] = process.argv.slice(2);
 const { log, installed }: StandInSettings = JSON.parse(readFileSync(settingsFile, "utf8"));
 const note = (entry: StandInEntry) => appendFileSync(log, `${JSON.stringify(entry)}\n`);
 const lines = (stream: NodeJS.ReadableStream) => createInterface({ input: stream });
-
-note({ run: args });
 
 if (args.join(" ") !== "mcp serve") {
   console.error(`This stand-in for atoi only answers \`atoi mcp serve\`, not \`atoi ${args.join(" ")}\`.`);
@@ -28,18 +26,26 @@ if (args.join(" ") !== "mcp serve") {
     env: { ...process.env, HOME: installed.home },
     stdio: ["pipe", "pipe", "inherit"],
   });
+  // A message to an atoi that is gone is lost. What matters is how it ended, and that is noted below.
+  atoi.stdin.on("error", () => {});
+  const listings = new Set<unknown>();
   lines(process.stdin)
     .on("line", (line) => {
-      note({ asked: JSON.parse(line).method });
+      const { id, method } = JSON.parse(line);
+      note({ asked: method });
+      if (method === "tools/list") listings.add(id);
       atoi.stdin.write(`${line}\n`);
     })
     .on("close", () => atoi.stdin.end());
   lines(atoi.stdout).on("line", (line) => {
-    const tools = JSON.parse(line).result?.tools;
-    if (tools) note({ tools: tools.map((tool: { name: string }) => tool.name) });
+    const { id, result } = JSON.parse(line);
+    if (listings.has(id)) note({ tools: (result?.tools ?? []).map((tool: { name: string }) => tool.name) });
     process.stdout.write(`${line}\n`);
   });
-  atoi.on("close", (code) => process.exit(code ?? 1));
+  atoi.on("close", (code) => {
+    if (code) note({ broke: code });
+    process.exit(code ?? 1);
+  });
 } else {
   const answers: Record<string, (params: any) => object> = {
     initialize: (params) => ({

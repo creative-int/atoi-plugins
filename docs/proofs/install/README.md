@@ -7,7 +7,9 @@ Each row is one run of `pnpm proof:install`. A run clones the repository, instal
 - **inconclusive**: nothing contradicts a claim, but at least one could not be observed.
 - **not installed**: the client was not on the machine, so the run says nothing about it.
 
-The numbers are the claims that held, out of all claims for that client.
+The numbers are the claims that held, out of those that were observed. Claims that were not observed are counted beside them.
+
+The run of 2026-12-27 09:35 says failed for Codex because the client gave up before the program had started, on a busy computer.
 
 Receipts from 2026-12-24 on also show three things: the client holds the same files as the recorded commit, it ran in a home folder of its own, and it started `atoi mcp serve`. Unless the row says that the run was signed in, a stand-in for `atoi` answered the client. Older receipts compared the version, not the files.
 
@@ -17,6 +19,8 @@ Before a receipt is written, `tooling/scrub.ts` takes out credentials, and the r
 
 | Run (UTC) | Version | Commit | Source | Claude Code | Codex | Cursor | Signed in | Receipt |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-27 10:08 | 0.4.0 | `3423220` | github:creative-int/atoi-plugins | proven 10/10, 2.1.358 | proven 10/10, 0.180.0 | not run | no | [json](2026-12-27T10-08-28-589Z-34232203da01.json) |
+| 2026-12-27 09:35 | 0.4.0 | `3423220` | github:creative-int/atoi-plugins | proven 10/10, 2.1.358 | failed 9/10, 0.180.0 | not run | no | [json](2026-12-27T09-35-04-701Z-34232203da01.json) |
 | 2026-09-16 18:43 | 0.3.0 | `0ccfa4a` | github:creative-int/atoi-plugins | proven 7/7, 2.1.273 | proven 5/5, 0.153.4 | proven 3/3, 2026.09.15-d2fe57e | no | [json](2026-09-16T18-43-26-451Z-0ccfa4a99bbe.json) |
 | 2026-09-16 18:40 | 0.2.0 | `3baf6d4` | github:creative-int/atoi-plugins | proven 7/7, 2.1.273 | proven 5/5, 0.153.4 | failed 3/5, 2026.09.15-d2fe57e | no | [json](2026-09-16T18-40-40-994Z-3baf6d45b9af.json) |
 | 2026-09-16 18:24 | 0.2.0 | `af47da6` | github:creative-int/atoi-plugins | proven 7/7, 2.1.273 | proven 5/5, 0.153.4 | proven 5/5, 2026.08.11-e8db854 | no | [json](2026-09-16T18-24-10-497Z-af47da610112.json) |

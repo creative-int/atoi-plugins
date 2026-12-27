@@ -23,6 +23,8 @@ export type FakeSettings = {
     | "hides the plugin folder"
     | "does not start the bridge"
     | "does not ask for the tools"
+    | "leaves during the handshake"
+    | "leaves before the bridge is up"
     | "is not signed in"
     | "leaks";
   /** What `leaks` prints. */
@@ -83,19 +85,30 @@ function servers(folder: string): Record<string, { type: string; url?: string; c
   }
 }
 
+/** Codex 0.180.0 goes on without a server that is not up after about a second, unless its config.toml says otherwise. */
+function patient() {
+  const config = join(home, ".codex/config.toml");
+  if (client !== "codex") return true;
+  const [, wait] = (existsSync(config) ? readFileSync(config, "utf8") : "").match(/^mcp_optional_startup_grace_ms = (\d+)$/m) ?? [];
+  return Number(wait ?? 1000) >= 30_000;
+}
+
 /** Starts the plugin's server and talks to it as far as the list of its tools. */
 function startBridge(folder: string): "connected" | "disconnected" | "absent" {
   const [server] = Object.values(servers(folder));
   if (!server?.command) return "absent";
   if (settings.fault === "does not start the bridge") return "disconnected";
-  const messages = [
+  const all = [
     { id: 0, method: "server/discover", params: {} },
     { id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: client, version: "1" } } },
     { method: "notifications/initialized" },
     ...(settings.fault === "does not ask for the tools" ? [] : [{ id: 2, method: "tools/list" }]),
   ];
+  const messages = settings.fault === "leaves during the handshake" || !patient() ? all.slice(0, 1) : all;
   const input = messages.map((message) => `${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`).join("");
-  const answer = spawnSync(server.command, server.args ?? [], { input, encoding: "utf8" });
+  // An option that Node does not know ends the stand-in before its first line, as a client does that is gone by then.
+  const env = settings.fault === "leaves before the bridge is up" ? { ...process.env, NODE_OPTIONS: "--no-such-option" } : process.env;
+  const answer = spawnSync(server.command, server.args ?? [], { input, encoding: "utf8", env });
   const answers = (answer.stdout ?? "").split("\n").filter(Boolean).map((line) => JSON.parse(line));
   return answers.some(({ id, result }) => id === 2 && result?.tools) ? "connected" : "disconnected";
 }
