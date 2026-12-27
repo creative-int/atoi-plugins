@@ -59,6 +59,14 @@ const HOSTED = atoiConfig.mcp.transport === "hosted" ? atoiConfig.door.resource 
 const DEFAULT_TIMEOUT_MS = 180_000;
 /** Codex goes on without a server that is not up after about a second. A busy machine needs longer to start one. */
 const CODEX_WAIT_MS = 60_000;
+/**
+ * A request that the bridge leaves open for longer than this counts against the bridge. The limit has to be shorter than
+ * any client waits before it leaves, or a silent bridge looks like a client that left. Measured on 2026-12-27, the
+ * shortest such wait is 5 seconds: that of `claude mcp list` 2.1.358 for a list of tools. Codex 0.180.0 waits 30 seconds.
+ * Cursor was not measured. The limit also has to leave time for a slow start: a busy machine took less than half a
+ * second to bring `atoi` 0.3.4 as far as its sign-in check.
+ */
+const ANSWER_LIMIT_MS = 4_000;
 
 /** The variables a client gets besides PATH and HOME. The second row lets it reach GitHub from behind a proxy. */
 const passedOn = [
@@ -114,7 +122,7 @@ function runProgram(command: string, args: string[], options: { env?: NodeJS.Pro
 function putStandIn(folder: string, atoi: InstalledAtoi | null) {
   const [runs, log, settings] = ["atoi.runs", "atoi.log", "atoi.json"].map((name) => join(folder, name));
   const installed = atoi?.connected ? { command: atoi.path, home: homedir() } : null;
-  writeFileSync(settings, JSON.stringify({ log, installed } satisfies StandInSettings));
+  writeFileSync(settings, JSON.stringify({ log, answerLimitMs: ANSWER_LIMIT_MS, installed } satisfies StandInSettings));
   const quoted = (path: string) => `'${path.replaceAll("'", "'\\''")}'`;
   const script = [process.execPath, join(repoRoot, "tooling/atoi-stand-in.ts"), settings].map(quoted);
   // The shell writes down the start, because an impatient client can be gone before Node is up.
@@ -220,6 +228,23 @@ function claimServer(client: Client, step: Outcome, server: any, held: boolean, 
   client.claim(`the installed plugin ${claim}`, step, held, evidence);
 }
 
+const methodOf = (entries: StandInEntry[], request?: string) => entries.find((entry) => entry.asked && entry.request === request)?.asked;
+
+/**
+ * Says what the installed `atoi` did wrong, if it did: the first thing that keeps a client from the list of tools. Another
+ * refusal does not. After a refused `server/discover`, for example, a client goes on with `initialize`.
+ */
+function faultOf(entries: StandInEntry[]): string | null {
+  for (const { request, became, code, protocolVersion, ended } of entries) {
+    if (ended) return `the installed atoi ended first, ${ended}`;
+    const method = methodOf(entries, request);
+    if (became === "overdue") return `the installed atoi did not answer ${method} within ${ANSWER_LIMIT_MS / 1000} seconds`;
+    if (became === "refused" && (method === "initialize" || method === "tools/list")) return `the installed atoi refused ${method} with error ${code}`;
+    if (protocolVersion === null) return "the installed atoi answered initialize without a protocolVersion";
+  }
+  return null;
+}
+
 /** Claims that the client started the bridge. Only the stand-in's own log counts, never what the client says about it. */
 function claimBridge(client: Client, pkg: Package, label: string, step: Outcome, said = "") {
   if (HOSTED) {
@@ -228,26 +253,23 @@ function claimBridge(client: Client, pkg: Package, label: string, step: Outcome,
   }
   const { runs, entries } = client.bridge();
   const asked = [...new Set(entries.flatMap(({ asked }) => asked ?? []))];
-  const broke = entries.find((entry) => entry.broke)?.broke;
+  const fault = client.atoi?.connected ? faultOf(entries) : null;
   const started = runs.includes(BRIDGE.join(" "));
   const how = runs.length > 0 ? `run as ${code(["atoi", ...(started ? BRIDGE : [runs[0]])])}` : "not run";
-  const evidence = [
-    `the stand-in for atoi was ${how}`,
-    asked.length > 0 && ` and asked for ${asked.join(", ")}`,
-    broke && `. The installed atoi broke off with exit code ${broke}`,
-  ]
-    .filter(Boolean)
-    .join("");
+  const evidence = `the stand-in for atoi was ${how}${asked.length > 0 ? ` and asked for ${asked.join(", ")}` : ""}`;
   const seen: Seen = started ? { finished: true } : step;
-  /** A client that left too early to see this says nothing against the plugin. A bridge that broke off does. */
+  const waiting = entries
+    .filter(({ became }) => became === "left open")
+    .map(({ request, seconds }) => `${methodOf(entries, request)} had been open for ${seconds} seconds`);
+  /** A client that left too early to see this says nothing against the plugin. A bridge at fault does. */
   const cutOffBefore = (what: string, reached: boolean): Seen =>
-    started && !reached && !broke ? { finished: false, reason: `the client left before ${what}; ${evidence}` } : seen;
+    started && !reached && !fault ? { finished: false, reason: [`the client left before ${what}`, ...waiting, evidence].join("; ") } : seen;
   client.claim(`${label} starts ${code(["atoi", ...BRIDGE])}`, seen, started, `${evidence}${said && `. ${label} says: ${said}`}`);
   client.claim(
     `${label} asks the bridge for its tools`,
     cutOffBefore("the end of the handshake", asked.includes("notifications/initialized") || asked.includes("tools/list")),
     asked.includes("tools/list"),
-    evidence,
+    fault ? `${evidence}. But ${fault}` : evidence,
   );
   if (!client.atoi?.connected) return;
 
@@ -260,9 +282,11 @@ function claimBridge(client: Client, pkg: Package, label: string, step: Outcome,
     `signed in to Atoi, ${label} lists the ${described.length} tools the package describes`,
     cutOffBefore("a list of tools came back", lists.length > 0),
     missing.length + extra.length === 0,
-    [`${listed.length} tools`, missing.length > 0 && `without ${missing.join(", ")}`, extra.length > 0 && `also ${extra.join(", ")}`]
-      .filter(Boolean)
-      .join(", "),
+    lists.length === 0 && fault
+      ? fault
+      : [`${listed.length} tools`, missing.length > 0 && `without ${missing.join(", ")}`, extra.length > 0 && `also ${extra.join(", ")}`]
+          .filter(Boolean)
+          .join(", "),
   );
 }
 

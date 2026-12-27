@@ -476,33 +476,103 @@ describe("install proof", { concurrency: availableParallelism() }, () => {
     "account status --json") echo '{"data":{"connected":true,"summary":"someone in a private workspace"}}' ;;
     "mcp serve") test "$HOME" = "${home}" && ${serve} ;;
   esac`;
-  const answering = (list: string) => `while read -r line; do case "$line" in
-      *'"initialize"'*) echo '{"jsonrpc":"2.0","id":1,"result":{}}' ;;
+  const said = (id: number, body: string) => `echo '{"jsonrpc":"2.0","id":${id},${body}}'`;
+  const listing = (names: string[]) => said(2, `"result":{"tools":[${names.map((name) => `{"name":"${name}"}`).join(",")}]}`);
+  const welcome = said(1, '"result":{"protocolVersion":"2025-11-25"}');
+  /** Answers each request with a shell command. The command `:` leaves a request open. */
+  const answering = ({ initialize = welcome, list = listing(tools) }) => `while read -r line; do case "$line" in
+      *'"server/discover"'*) ${said(0, '"error":{"code":-32601}')} ;;
+      *'"initialize"'*) ${initialize} ;;
       *'"tools/list"'*) ${list} ;;
     esac; done`;
-  const offering = (names: string[]) =>
-    answering(`echo '{"jsonrpc":"2.0","id":2,"result":{"tools":[${names.map((name) => `{"name":"${name}"}`).join(",")}]}}'`);
   const [first, ...others] = tools;
-  const operators: Array<[title: string, serve: string, status: string, evidence: RegExp]> = [
-    ["proves the tools of a signed-in operator apart from the start of the bridge", offering(tools), "proven", /^15 tools$/],
-    ["fails a bridge that leaves out a tool", offering(others), "failed", /^14 tools, without atoi_projects$/],
-    ["fails a bridge that lists another tool", offering(["atoi_other", ...others]), "failed", /^15 tools, without atoi_projects, also atoi_other$/],
-    ["fails a bridge that lists no tools", offering([]), "failed", /^0 tools, without atoi_projects, /],
-    ["fails a bridge that refuses to list its tools", answering(`echo '{"jsonrpc":"2.0","id":2,"error":{"code":-32603}}'`), "failed", /^0 tools, /],
-    ["fails a bridge that breaks off", "exit 3", "failed", /^0 tools, /],
-    [
-      "does not observe the tools when the client leaves before they come back",
-      answering(":"),
-      "inconclusive",
-      /^not observed: the client left before a list of tools came back; the stand-in for atoi was run as `atoi mcp serve` and asked for .*tools\/list$/,
-    ],
+  type Operator = { title: string; serve: string; status: "proven" | "failed" | "inconclusive"; evidence: RegExp; fault?: FakeSettings["fault"] };
+  const operators: Operator[] = [
+    { title: "proves the tools of a signed-in operator apart from the start of the bridge", serve: answering({}), status: "proven", evidence: /^15 tools$/ },
+    { title: "proves a bridge that ends after it listed its tools", serve: answering({ list: `${listing(tools)}; exit 0` }), status: "proven", evidence: /^15 tools$/ },
+    { title: "fails a bridge that leaves out a tool", serve: answering({ list: listing(others) }), status: "failed", evidence: /^14 tools, without atoi_projects$/ },
+    {
+      title: "fails a bridge that lists another tool",
+      serve: answering({ list: listing(["atoi_other", ...others]) }),
+      status: "failed",
+      evidence: /^15 tools, without atoi_projects, also atoi_other$/,
+    },
+    { title: "fails a bridge that lists no tools", serve: answering({ list: listing([]) }), status: "failed", evidence: /^0 tools, without atoi_projects, / },
+    {
+      title: "fails a bridge that refuses to list its tools",
+      serve: answering({ list: said(2, '"error":{"code":-32603}') }),
+      status: "failed",
+      evidence: /^the installed atoi refused tools\/list with error -32603$/,
+    },
+    {
+      title: "fails a bridge that never answers when it is asked for its tools",
+      serve: answering({ list: ":" }),
+      status: "failed",
+      evidence: /^the installed atoi did not answer tools\/list within 4 seconds$/,
+    },
+    {
+      title: "fails a bridge that refuses the handshake",
+      serve: answering({ initialize: said(1, '"error":{"code":-32602}') }),
+      status: "failed",
+      evidence: /^the installed atoi refused initialize with error -32602$/,
+    },
+    {
+      title: "fails a bridge that never answers the handshake",
+      serve: answering({ initialize: ":" }),
+      status: "failed",
+      evidence: /^the installed atoi did not answer initialize within 4 seconds$/,
+    },
+    {
+      title: "fails a bridge whose answer to the handshake carries no protocol version",
+      serve: answering({ initialize: said(1, '"result":{}') }),
+      status: "failed",
+      evidence: /^the installed atoi answered initialize without a protocolVersion$/,
+    },
+    { title: "fails a bridge that breaks off with an error", serve: "exit 3", status: "failed", evidence: /^the installed atoi ended first, with exit code 3$/ },
+    { title: "fails a bridge that ends early without an error", serve: "exit 0", status: "failed", evidence: /^the installed atoi ended first, with exit code 0$/ },
+    { title: "fails a bridge that a signal ends", serve: "kill -9 $$", status: "failed", evidence: /^the installed atoi ended first, by SIGKILL$/ },
+    {
+      title: "fails a bridge that ends when it is asked for its tools",
+      serve: answering({ list: "exit 0" }),
+      status: "failed",
+      evidence: /^the installed atoi ended first, with exit code 0$/,
+    },
+    {
+      title: "does not observe the tools when the client leaves between two requests",
+      serve: answering({}),
+      fault: "leaves during the handshake",
+      status: "inconclusive",
+      evidence: /^not observed: the client left before a list of tools came back; the stand-in for atoi was run as `atoi mcp serve` and asked for server\/discover$/,
+    },
+    {
+      title: "does not observe the tools when the client leaves after a right answer to the handshake",
+      serve: answering({}),
+      fault: "leaves before notifications/initialized",
+      status: "inconclusive",
+      evidence: /^not observed: the client left before a list of tools came back; the stand-in for atoi was run as `atoi mcp serve` and asked for server\/discover, initialize$/,
+    },
+    {
+      title: "does not observe the tools when the client leaves while it waits for them",
+      serve: answering({ list: ":" }),
+      fault: "leaves while tools/list is open",
+      status: "inconclusive",
+      evidence: /^not observed: the client left before a list of tools came back; tools\/list had been open for [123](\.\d)? seconds; the stand-in for atoi was run as `atoi mcp serve`/,
+    },
+    {
+      title: "does not observe the tools when the client leaves during a handshake that is still open",
+      serve: answering({ initialize: ":" }),
+      fault: "leaves while initialize is open",
+      status: "inconclusive",
+      evidence: /^not observed: the client left before a list of tools came back; initialize had been open for [123](\.\d)? seconds; /,
+    },
   ];
-  for (const [title, serve, status, evidence] of operators) {
+  for (const { title, serve, status, evidence, fault } of operators) {
     it(title, async () => {
       assert.equal(first, "atoi_projects");
       const host = mkdtempSync(join(base, "operator-"));
       const programs = { atoi: signedIn(host, serve) };
-      const run = await prove([...both, "--source", source], { machine: working, programs, env: { HOME: host } });
+      const machine = fault ? { claude: fault, codex: fault } : working;
+      const run = await prove([...both, "--source", source], { machine, programs, env: { HOME: host } });
       assert.equal(run.code, { proven: 0, failed: 1, inconclusive: 2 }[status], run.output);
       assert.deepEqual([run.receipt.atoi, run.receipt.operator], [{ version: "0.4.2" }, { connected: true }]);
       assert.doesNotMatch(run.text!, /private workspace/);
@@ -510,8 +580,8 @@ describe("install proof", { concurrency: availableParallelism() }, () => {
         const claims = resultOf(run, client).assertions;
         assert.equal(claims.find((entry: any) => /starts `atoi mcp serve`/.test(entry.claim)).held, true);
         const claim = claims.find((entry: any) => /^signed in to Atoi, /.test(entry.claim));
-        assert.deepEqual([claim.held, claim.observed], [status === "proven", status !== "inconclusive"]);
         assert.match(claim.evidence, evidence);
+        assert.deepEqual([claim.held, claim.observed], [status === "proven", status !== "inconclusive"]);
         assert.equal(resultOf(run, client).status, status);
       }
     });
