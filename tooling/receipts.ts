@@ -125,6 +125,8 @@ function installIndex(root: string) {
     "",
     "The numbers are the claims that held, out of those that were observed. Claims that were not observed are counted beside them.",
     "",
+    "The run of 2026-12-27 09:35 says failed for Codex because the client gave up before the program had started, on a busy computer.",
+    "",
     "Receipts from 2026-12-24 on also show three things: the client holds the same files as the recorded commit, it ran in a home folder of its own, and it started `atoi mcp serve`. Unless the row says that the run was signed in, a stand-in for `atoi` answered the client. Older receipts compared the version, not the files.",
     "",
     "A proven run does not say that the head of a `SKILL.md` is well formed. On 2026-12-24 Claude Code 2.1.358 and Codex 0.180.0 both loaded a skill whose head was not valid YAML. `pnpm verify` is the check for that.",

@@ -1,0 +1,333 @@
+{
+  "timestamp": "2026-12-27T10:08:28.589Z",
+  "tool": {
+    "path": "tooling/install-proof.ts",
+    "sha256": "96f3a68bba3435adeb2a591c73ac0eac30352aeabe4e94160d11456830575dc1"
+  },
+  "source": "github:creative-int/atoi-plugins",
+  "ref": null,
+  "commit": "34232203da010183ffa345bb3f85f0d9a5a6a729",
+  "plugin": {
+    "name": "atoi",
+    "version": "0.4.0",
+    "skills": [
+      "atoi"
+    ]
+  },
+  "packageSha256": "cf3791fa8d03bbb98a407de39b20f6de1e9ddc1a7315cc8a76dfe741af6ea32c",
+  "atoi": {
+    "version": "0.3.4"
+  },
+  "operator": {
+    "connected": false
+  },
+  "results": [
+    {
+      "client": "claude-code",
+      "status": "proven",
+      "clientVersion": "2.1.358 (Claude Code)",
+      "commit": "34232203da010183ffa345bb3f85f0d9a5a6a729",
+      "assertions": [
+        {
+          "claim": "`claude plugin validate --strict` accepts the marketplace",
+          "held": true,
+          "observed": true,
+          "evidence": "Validating marketplace manifest: <run>/clone/.claude-plugin/marketplace.json\n\nRuns:\n\n  ❯ entries: atoi pathsNotRead ./mcp.json\n\n✔ Validation passed\n"
+        },
+        {
+          "claim": "Claude Code adds the marketplace",
+          "held": true,
+          "observed": true,
+          "evidence": "Adding marketplace…SSH not configured, cloning via HTTPS: https://github.com/creative-int/atoi-plugins.git\nRefreshing marketplace cache (timeout: 120s)…\nCloning repository (timeout: 120s): https://github.com/creative-int/atoi-plugins.git\nClone complete, validating marketplace…\nCleaning up old marketplace cache…\n✔ Successfully added marketplace: atoi (declared in user settings)\n"
+        },
+        {
+          "claim": "Claude Code fetches commit 34232203da01",
+          "held": true,
+          "observed": true,
+          "evidence": "it holds 34232203da01"
+        },
+        {
+          "claim": "Claude Code installs atoi@atoi",
+          "held": true,
+          "observed": true,
+          "evidence": "Installing plugin \"atoi@atoi\"...✔ Successfully installed plugin: atoi@atoi (scope: user)\n"
+        },
+        {
+          "claim": "the installed version is 0.4.0",
+          "held": true,
+          "observed": true,
+          "evidence": "version 0.4.0"
+        },
+        {
+          "claim": "the installed files are the 8 files of plugins/atoi at 34232203da01",
+          "held": true,
+          "observed": true,
+          "evidence": "8 files, each with the same content"
+        },
+        {
+          "claim": "the installed plugin declares the bridge `atoi mcp serve`",
+          "held": true,
+          "observed": true,
+          "evidence": "{\"type\":\"stdio\",\"command\":\"atoi\",\"args\":[\"mcp\",\"serve\"]}"
+        },
+        {
+          "claim": "Claude Code loads these skills and no others: atoi",
+          "held": true,
+          "observed": true,
+          "evidence": "Skills (1)  atoi"
+        },
+        {
+          "claim": "Claude Code starts `atoi mcp serve`",
+          "held": true,
+          "observed": true,
+          "evidence": "the stand-in for atoi was run as `atoi mcp serve` and asked for server/discover, initialize, notifications/initialized, tools/list. Claude Code says: plugin:atoi:atoi: atoi mcp serve - ✔ Connected"
+        },
+        {
+          "claim": "Claude Code asks the bridge for its tools",
+          "held": true,
+          "observed": true,
+          "evidence": "the stand-in for atoi was run as `atoi mcp serve` and asked for server/discover, initialize, notifications/initialized, tools/list"
+        }
+      ],
+      "notes": [],
+      "steps": [
+        {
+          "argv": [
+            "claude",
+            "--version"
+          ],
+          "exit": 0,
+          "output": "2.1.358 (Claude Code)\n"
+        },
+        {
+          "argv": [
+            "claude",
+            "plugin",
+            "validate",
+            "--strict",
+            "<run>/clone"
+          ],
+          "exit": 0,
+          "output": "Validating marketplace manifest: <run>/clone/.claude-plugin/marketplace.json\n\nRuns:\n\n  ❯ entries: atoi pathsNotRead ./mcp.json\n\n✔ Validation passed\n"
+        },
+        {
+          "argv": [
+            "claude",
+            "plugin",
+            "marketplace",
+            "add",
+            "creative-int/atoi-plugins"
+          ],
+          "exit": 0,
+          "output": "Adding marketplace…SSH not configured, cloning via HTTPS: https://github.com/creative-int/atoi-plugins.git\nRefreshing marketplace cache (timeout: 120s)…\nCloning repository (timeout: 120s): https://github.com/creative-int/atoi-plugins.git\nClone complete, validating marketplace…\nCleaning up old marketplace cache…\n✔ Successfully added marketplace: atoi (declared in user settings)\n"
+        },
+        {
+          "argv": [
+            "claude",
+            "plugin",
+            "marketplace",
+            "list",
+            "--json"
+          ],
+          "exit": 0,
+          "output": "[\n  {\n    \"name\": \"atoi\",\n    \"source\": \"github\",\n    \"repo\": \"creative-int/atoi-plugins\",\n    \"installLocation\": \"<home>/.claude/plugins/marketplaces/atoi\"\n  }\n]\n"
+        },
+        {
+          "argv": [
+            "git",
+            "--git-dir",
+            "<home>/.claude/plugins/marketplaces/atoi/.git",
+            "rev-parse",
+            "HEAD"
+          ],
+          "exit": 0,
+          "output": "34232203da010183ffa345bb3f85f0d9a5a6a729\n"
+        },
+        {
+          "argv": [
+            "claude",
+            "plugin",
+            "install",
+            "atoi@atoi"
+          ],
+          "exit": 0,
+          "output": "Installing plugin \"atoi@atoi\"...✔ Successfully installed plugin: atoi@atoi (scope: user)\n"
+        },
+        {
+          "argv": [
+            "claude",
+            "plugin",
+            "list",
+            "--json"
+          ],
+          "exit": 0,
+          "output": "[\n  {\n    \"id\": \"atoi@atoi\",\n    \"version\": \"0.4.0\",\n    \"scope\": \"user\",\n    \"enabled\": true,\n    \"installPath\": \"<home>/.claude/plugins/cache/atoi/atoi/0.4.0\",\n    \"installedAt\": \"2026-12-27T10:08:25.068Z\",\n    \"lastUpdated\": \"2026-12-27T10:08:25.068Z\",\n    \"mcpServers\": {\n      \"atoi\": {\n        \"type\": \"stdio\",\n        \"command\": \"atoi\",\n        \"args\": [\n          \"mcp\",\n          \"serve\"\n        ]\n      }\n    },\n    \"mcpServerNamespace\": \"atoi\",\n    \"projectEnabled\": false\n  },\n  {\n    \"id\": \"cc-plugin-agents-md@builtin\",\n    \"version\": \"unknown\",\n    \"scope\": \"user\",\n    \"enabled\": true,\n    \"hasUserConfig\": true,\n    \"displayName\": \"AGENTS.md\",\n    \"summary\": \"AGENTS.md as project instructions\",\n    \"category\": \"model-input\",\n    \"defaultEnabled\": true\n  },\n  {\n    \"id\": \"cc-plugin-flag-gate@builtin\",\n    \"version\": \"unknown\",\n    \"scope\": \"user\",\n    \"enabled\": true,\n    \"displayName\": \"Plugin feature flags\",\n    \"summary\": \"Limits flags to official plugins\",\n    \"category\": \"background\",\n    \"defaultEnabled\": true\n  },\n  {\n    \"id\": \"cc-plugin-flag@builtin\",\n    \"version\": \"unknown\",\n    \"scope\": \"user\",\n    \"enabled\": true,\n    \"displayName\": \"Steady feature flags\",\n    \"summary\": \"Keeps a flag the same all session\",\n    \"category\": \"background\",\n    \"defaultEnabled\": true\n  },\n  {\n    \"id\": \"cc-plugin-plugin-authoring@builtin\",\n    \"version\": \"unknown\",\n    \"scope\": \"user\",\n    \"enabled\": true,\n    \"displayName\": \"Plugin authoring\",\n    \"summary\": \"How to write and debug plugins\",\n    \"category\": \"skills-and-agents\",\n    \"defaultEnabled\": true\n  },\n  {\n    \"id\": \"cc-plugin-privacy@builtin\",\n    \"version\": \"unknown\",\n    \"scope\": \"user\",\n    \"enabled\": true,\n    \"hasUserConfig\": true,\n    \"displayName\": \"Privacy\",\n    \"summary\": \"Blocks your email as a client ID\",\n    \"category\": \"security\",\n    \"defaultEnabled\": true\n  },\n  {\n    \"id\": \"cc-plugin-telemetry@builtin\",\n    \"version\": \"unknown\",\n    \"scope\": \"user\",\n    \"enabled\": true,\n    \"displayName\": \"Plugin telemetry\",\n    \"summary\": \"Lets plugins log analytics events\",\n    \"category\": \"background\",\n    \"defaultEnabled\": true\n  },\n  {\n    \"id\": \"cc-plugin-verbs@builtin\",\n    \"version\": \"unknown\",\n    \"scope\": \"user\",\n    \"enabled\": true,\n    \"displayName\": \"Spinner verbs\",\n    \"summary\": \"The words beside the spinner\",\n    \"category\": \"interface\",\n    \"defaultEnabled\": true\n  }\n]\n"
+        },
+        {
+          "argv": [
+            "claude",
+            "plugin",
+            "details",
+            "atoi@atoi"
+          ],
+          "exit": 0,
+          "output": "Atoi (atoi) 0.4.0\n  Description: Work in Atoi from your coding agent: read and write in your Workspaces' Threads, run Tasks and review their changes and proof, search, and answer what waits in your Inbox.\n  Source: atoi@atoi\n\nComponent inventory\n  Skills (1)  atoi\n  Agents (0)\n  Hooks (0)\n  MCP servers (1)  atoi  (tool schemas resolved at runtime; not counted)\n  LSP servers (0)\n\nProjected token cost\n  Always-on:   ~120 tok   added to every session\n\nPer-component (rounded)\n  component  always-on  on-invoke\n  atoi            ~120      ~3.2k\n\n  On-invoke cost is paid each time a skill or agent fires.\n  Token counts are estimates and may differ from actual usage.\n"
+        },
+        {
+          "argv": [
+            "claude",
+            "mcp",
+            "list"
+          ],
+          "exit": 0,
+          "output": "Checking MCP server health…\n\nplugin:atoi:atoi: atoi mcp serve - ✔ Connected\n"
+        }
+      ]
+    },
+    {
+      "client": "codex",
+      "status": "proven",
+      "clientVersion": "codex-cli 0.180.0",
+      "commit": "34232203da010183ffa345bb3f85f0d9a5a6a729",
+      "assertions": [
+        {
+          "claim": "Codex adds the marketplace",
+          "held": true,
+          "observed": true,
+          "evidence": "{\n  \"marketplaceName\": \"atoi\",\n  \"installedRoot\": \"<home>/.codex/.tmp/marketplaces/atoi\",\n  \"alreadyAdded\": false\n}\n"
+        },
+        {
+          "claim": "Codex fetches commit 34232203da01",
+          "held": true,
+          "observed": true,
+          "evidence": "it holds 34232203da01"
+        },
+        {
+          "claim": "Codex reads the catalog at .agents/plugins/marketplace.json",
+          "held": true,
+          "observed": true,
+          "evidence": "Marketplace `atoi`\n<home>/.codex/.tmp/marketplaces/atoi/.agents/plugins/marketplace.json\n\nPLUGIN     STATUS         VERSION  SOURCE\natoi@atoi  not installed           <home>/.codex/.tmp/marketplaces/atoi/plugins/atoi\n"
+        },
+        {
+          "claim": "Codex installs atoi@atoi at 0.4.0",
+          "held": true,
+          "observed": true,
+          "evidence": "{\n  \"pluginId\": \"atoi@atoi\",\n  \"name\": \"atoi\",\n  \"marketplaceName\": \"atoi\",\n  \"version\": \"0.4.0\",\n  \"installedPath\": \"<home>/.codex/plugins/cache/atoi/atoi/0.4.0\",\n  \"authPolicy\": \"ON_USE\"\n}\n"
+        },
+        {
+          "claim": "the installed files are the 8 files of plugins/atoi at 34232203da01",
+          "held": true,
+          "observed": true,
+          "evidence": "8 files, each with the same content"
+        },
+        {
+          "claim": "the installed plugin declares the bridge `atoi mcp serve`, and Codex gives it PLUGIN_ROOT and PLUGIN_DATA",
+          "held": true,
+          "observed": true,
+          "evidence": "{\"name\":\"atoi\",\"enabled\":true,\"disabled_reason\":null,\"transport\":{\"type\":\"stdio\",\"command\":\"atoi\",\"args\":[\"mcp\",\"serve\"],\"env\":{\"PLUGIN_ROOT\":\"<home>/.codex/plugins/cache/atoi/atoi/0.4.0\",\"PLUGIN_DATA\":\"<home>/.codex/plugins/data/agent-plugins/0a7f4d8398f3ed7770af81f03dcbcb2e820269be6e2ed09e25bba25c0390927e\"},\"env_vars\":[],\"cwd\":\"<home>/.codex/plugins/cache/atoi/atoi/0.4.0\"},\"startup_timeout_sec\":null,\"tool_timeout_sec\":null,\"auth_status\":\"unsupported\"}"
+        },
+        {
+          "claim": "the prompt of Codex lists atoi:atoi from the installed files",
+          "held": true,
+          "observed": true,
+          "evidence": "atoi:atoi from <home>/.codex/plugins/cache/atoi/atoi/0.4.0/skills/atoi/SKILL.md"
+        },
+        {
+          "claim": "the prompt of Codex lists no skill from outside the home of this run",
+          "held": true,
+          "observed": true,
+          "evidence": "skills listed: imagegen, openai-docs, skill-creator, skill-installer, atoi:atoi"
+        },
+        {
+          "claim": "Codex starts `atoi mcp serve`",
+          "held": true,
+          "observed": true,
+          "evidence": "the stand-in for atoi was run as `atoi mcp serve` and asked for server/discover, initialize, notifications/initialized, tools/list"
+        },
+        {
+          "claim": "Codex asks the bridge for its tools",
+          "held": true,
+          "observed": true,
+          "evidence": "the stand-in for atoi was run as `atoi mcp serve` and asked for server/discover, initialize, notifications/initialized, tools/list"
+        }
+      ],
+      "notes": [
+        "Codex was told to wait up to 60 seconds for the bridge, with `mcp_optional_startup_grace_ms = 60000` in its config.toml"
+      ],
+      "steps": [
+        {
+          "argv": [
+            "codex",
+            "--version"
+          ],
+          "exit": 0,
+          "output": "codex-cli 0.180.0\n"
+        },
+        {
+          "argv": [
+            "codex",
+            "plugin",
+            "marketplace",
+            "add",
+            "creative-int/atoi-plugins",
+            "--json"
+          ],
+          "exit": 0,
+          "output": "{\n  \"marketplaceName\": \"atoi\",\n  \"installedRoot\": \"<home>/.codex/.tmp/marketplaces/atoi\",\n  \"alreadyAdded\": false\n}\n"
+        },
+        {
+          "argv": [
+            "git",
+            "--git-dir",
+            "<home>/.codex/.tmp/marketplaces/atoi/.git",
+            "rev-parse",
+            "HEAD"
+          ],
+          "exit": 0,
+          "output": "34232203da010183ffa345bb3f85f0d9a5a6a729\n"
+        },
+        {
+          "argv": [
+            "codex",
+            "plugin",
+            "list"
+          ],
+          "exit": 0,
+          "output": "Marketplace `atoi`\n<home>/.codex/.tmp/marketplaces/atoi/.agents/plugins/marketplace.json\n\nPLUGIN     STATUS         VERSION  SOURCE\natoi@atoi  not installed           <home>/.codex/.tmp/marketplaces/atoi/plugins/atoi\n"
+        },
+        {
+          "argv": [
+            "codex",
+            "plugin",
+            "add",
+            "atoi@atoi",
+            "--json"
+          ],
+          "exit": 0,
+          "output": "{\n  \"pluginId\": \"atoi@atoi\",\n  \"name\": \"atoi\",\n  \"marketplaceName\": \"atoi\",\n  \"version\": \"0.4.0\",\n  \"installedPath\": \"<home>/.codex/plugins/cache/atoi/atoi/0.4.0\",\n  \"authPolicy\": \"ON_USE\"\n}\n"
+        },
+        {
+          "argv": [
+            "codex",
+            "mcp",
+            "list",
+            "--json"
+          ],
+          "exit": 0,
+          "output": "[\n  {\n    \"name\": \"atoi\",\n    \"enabled\": true,\n    \"disabled_reason\": null,\n    \"transport\": {\n      \"type\": \"stdio\",\n      \"command\": \"atoi\",\n      \"args\": [\n        \"mcp\",\n        \"serve\"\n      ],\n      \"env\": {\n        \"PLUGIN_ROOT\": \"<home>/.codex/plugins/cache/atoi/atoi/0.4.0\",\n        \"PLUGIN_DATA\": \"<home>/.codex/plugins/data/agent-plugins/0a7f4d8398f3ed7770af81f03dcbcb2e820269be6e2ed09e25bba25c0390927e\"\n      },\n      \"env_vars\": [],\n      \"cwd\": \"<home>/.codex/plugins/cache/atoi/atoi/0.4.0\"\n    },\n    \"startup_timeout_sec\": null,\n    \"tool_timeout_sec\": null,\n    \"auth_status\": \"unsupported\"\n  }\n]\n"
+        },
+        {
+          "argv": [
+            "codex",
+            "debug",
+            "prompt-input",
+            "ping"
+          ],
+          "exit": 0,
+          "output": "<withheld: 55208 characters>"
+        }
+      ]
+    }
+  ],
+  "proofClass": "Each client installs the plugin into an empty home (Cursor reads it from a folder for one session). The installed files are compared with the clone, and the start of the bridge is seen by a stand-in for `atoi`. Not shown here: an agent that uses an Atoi tool in a session, and any hosted client (ChatGPT, Claude.ai)."
+}
