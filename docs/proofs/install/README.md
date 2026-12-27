@@ -7,7 +7,7 @@ Each row is one run of `pnpm proof:install`. A run clones the repository, instal
 - **inconclusive**: nothing contradicts a claim, but at least one could not be observed.
 - **not installed**: the client was not on the machine, so the run says nothing about it.
 
-The numbers are the claims that held, out of all claims for that client.
+The numbers are the claims that held, out of those that were observed. Claims that were not observed are counted beside them.
 
 Receipts from 2026-12-24 on also show three things: the client holds the same files as the recorded commit, it ran in a home folder of its own, and it started `atoi mcp serve`. Unless the row says that the run was signed in, a stand-in for `atoi` answered the client. Older receipts compared the version, not the files.
 

@@ -53,6 +53,12 @@ export function count(claims: Claim[]) {
   return { held: claims.filter((claim) => claim.held).length, total: claims.length };
 }
 
+/** Counts the claims that held among those that somebody saw, and apart from them the ones that nobody saw. */
+export function tally(claims: Claim[]) {
+  const unseen = claims.filter((claim) => claim.observed === false).length;
+  return { held: count(claims).held, observed: claims.length - unseen, unseen };
+}
+
 /** Names the version of the tool that makes a receipt, by the content of its file. */
 export function toolVersion(root: string, path: string) {
   return { path, sha256: createHash("sha256").update(readFileSync(join(root, path))).digest("hex") };
@@ -97,10 +103,9 @@ function clientCell(receipt: InstallReceipt, client: string) {
   const result = receipt.results.find((entry) => entry.client === client);
   if (!result) return "not run";
   if (result.status === "not installed") return "not installed";
-  const { held, total } = count(result.assertions);
-  const unseen = result.assertions.filter((claim) => claim.observed === false).length;
+  const { held, observed, unseen } = tally(result.assertions);
   const version = result.clientVersion?.match(/\d+(?:\.\d+)+\S*/)?.[0] ?? "version unknown";
-  return `${result.status} ${held}/${total}${unseen ? `, ${unseen} not observed` : ""}, ${version}`;
+  return `${result.status} ${held}/${observed}${unseen ? `, ${unseen} not observed` : ""}, ${version}`;
 }
 
 function installIndex(root: string) {
@@ -118,7 +123,7 @@ function installIndex(root: string) {
     "- **inconclusive**: nothing contradicts a claim, but at least one could not be observed.",
     "- **not installed**: the client was not on the machine, so the run says nothing about it.",
     "",
-    "The numbers are the claims that held, out of all claims for that client.",
+    "The numbers are the claims that held, out of those that were observed. Claims that were not observed are counted beside them.",
     "",
     "Receipts from 2026-12-24 on also show three things: the client holds the same files as the recorded commit, it ran in a home folder of its own, and it started `atoi mcp serve`. Unless the row says that the run was signed in, a stand-in for `atoi` answered the client. Older receipts compared the version, not the files.",
     "",
